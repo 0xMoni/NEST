@@ -9,7 +9,8 @@
   var now = new Date(), dow = now.getDay(), today = N.localISO(now);
   var app = N.shell(me, {
     active: 'home', docTitle: 'Home',
-    title: 'Hello, ' + (me.full_name || '').split(' ').slice(-1)[0],
+    // the whole name: real ones end in initials ("Mrs. Rashmi T V"), so the last word is a letter
+    title: 'Hello, ' + (me.full_name || 'there'),
     sub: N.DAYS[dow] + ', ' + now.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })
   });
 

@@ -7,7 +7,8 @@
   var greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   var app = N.shell(me, {
     active: 'home', docTitle: 'Dashboard',
-    title: greeting + ', ' + String(me.full_name || '').split(' ')[0],
+    // the first word that isn't an initial: "K Rahul" -> Rahul, "Suman D S" -> Suman
+    title: greeting + ', ' + (String(me.full_name || '').split(/\s+/).filter(function (w) { return /^[A-Za-z][A-Za-z'-]+$/.test(w); })[0] || me.full_name || 'there'),
     sub: N.DAYS[dow] + ' · ' + now.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })
   });
 
