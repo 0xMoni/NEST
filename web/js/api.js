@@ -27,9 +27,9 @@
   })();
   function url(path) { return BASE + path; }
 
-  var HOME = { student: 'student/index.html', faculty: 'faculty/index.html', admin: 'admin/index.html' };
+  var HOME = { student: 'student/index.html', faculty: 'faculty/index.html', admin: 'admin/index.html', hod: 'admin/index.html' };
   function homeFor(role) { return url(HOME[role] || HOME.student); }
-  var ROLE_LABEL = { student: 'STUDENT', faculty: 'FACULTY', admin: 'HOD' };
+  var ROLE_LABEL = { student: 'STUDENT', faculty: 'FACULTY', admin: 'ADMIN', hod: 'HOD' };
 
   // ---------------------------------------------------------------- small helpers
 
@@ -266,6 +266,13 @@
       ['structure', 'admin/structure.html', 'Structure', 'layers'],
       ['timetable', 'admin/timetable.html', 'Timetable', 'calendar'],
       ['news', 'admin/news.html', 'News & events', 'news']
+    ],
+    hod: [
+      ['home', 'admin/index.html', 'Overview', 'grid'],
+      ['people', 'admin/people.html', 'People', 'users'],
+      ['structure', 'admin/structure.html', 'Structure', 'layers'],
+      ['timetable', 'admin/timetable.html', 'Timetable', 'calendar'],
+      ['news', 'admin/news.html', 'News & events', 'news']
     ]
   };
 
@@ -288,7 +295,7 @@
     var items = NAV[me.role] || [];
     var meta = me.role === 'student'
       ? [me.usn, me.semester ? 'Sem ' + me.semester : null].filter(Boolean).join(' · ')
-      : (me.role === 'admin' ? 'HOD' : 'Faculty');
+      : ({ admin: 'Office admin', hod: 'HOD' }[me.role] || 'Faculty');
     document.title = 'NEST · ' + (opts.docTitle || opts.title);
     document.body.innerHTML =
       '<a class="skip" href="#app">Skip to content</a>' +

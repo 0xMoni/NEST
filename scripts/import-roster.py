@@ -337,8 +337,8 @@ def main():
 
     if args.hod:
         try:
-            sb.create_user(args.hod, password, {"full_name": "HOD", "role": "admin", "usn": None})
-            print(f"    HOD account created as admin")
+            sb.create_user(args.hod, password, {"full_name": "HOD", "role": "hod", "usn": None})
+            print(f"    HOD account created")
         except RuntimeError as e:
             print(f"    HOD account {'already exists' if 'already' in str(e) else e}")
 

@@ -5,9 +5,10 @@
 (async function () {
   'use strict';
   var N = NEST, sb = N.sb, esc = N.esc, must = N.must;
-  var me = await N.requireRole('admin');
+  var me = await N.requireRole(['admin', 'hod']);
   var term = await N.currentTerm();   // pages show the current term's sections
-  var app = N.shell(me, { active: 'timetable', title: 'Timetable', sub: 'Pick a section, then a class for each period.' });
+  var edit = me.role === 'admin';      // the HOD sees each section's week; the office sets it
+  var app = N.shell(me, { active: 'timetable', title: 'Timetable', sub: edit ? 'Pick a section, then a class for each period.' : 'Each section\'s week. Changes are made by the office admin.' });
 
   var sr = await must(N.inTerm(sb.from('sections').select('id, dept, semester, name'), 'term_id', term).order('dept').order('semester').order('name'));
   var sections = sr.data || [];
@@ -49,6 +50,12 @@
         }).join('') + '</select>' +
         (slot && byId[slot.assignment_id] ? '<div class="who">' + esc(byId[slot.assignment_id].profiles.full_name) + '</div>' : '');
     }
+    if (!edit) {
+      return here.length ? here.map(function (s) {
+        var c = byId[s.assignment_id];
+        return c ? '<div class="code">' + esc(short(c)) + '</div><div class="nm" style="font-size:13px">' + esc(c.subjects.name) + '</div><div class="who">' + esc(c.profiles.full_name) + '</div>' : '';
+      }).join('<div style="height:8px"></div>') : '<span class="dim">Free</span>';
+    }
     var more = !here.length || (grouped && classes.some(function (c) { return c.group_name && !taken[c.id]; }));
     return here.map(select).join('') + (more ? select(null) : '');
   }
@@ -72,7 +79,7 @@
   }
 
   app.innerHTML = picker +
-    '<section class="card"><div class="card-head"><h2>' + esc(N.sectionLabel(active)) + '</h2><span class="aside">Changes save as you make them</span></div>' +
+    '<section class="card"><div class="card-head"><h2>' + esc(N.sectionLabel(active)) + '</h2><span class="aside">' + (edit ? 'Changes save as you make them' : 'View only') + '</span></div>' +
       '<div class="table-wrap"><table class="tt"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>' +
       '<p class="msg" id="msg" role="status"></p>' +
     '</section>' +
@@ -108,7 +115,7 @@
   }
 
   app.addEventListener('change', async function (e) {
-    var sel = e.target.closest('select[data-day]'); if (!sel) return;
+    var sel = e.target.closest('select[data-day]'); if (!sel || !edit) return;
     var day = Number(sel.getAttribute('data-day')), period = Number(sel.getAttribute('data-period')), key = day + ':' + period;
     var slotId = sel.getAttribute('data-slot'), list = slots[key] || [];
     var had = list.filter(function (s) { return s.id === slotId; })[0], want = sel.value || null, msg = N.$('msg');

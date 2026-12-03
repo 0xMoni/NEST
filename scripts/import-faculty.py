@@ -106,7 +106,7 @@ def parse(path):
             "full_name": " ".join(name.split()),
             "designation": " ".join(designation.split()),
             "email": email,
-            "role": "admin" if is_hod else "faculty",
+            "role": "hod" if is_hod else "faculty",
         })
     return people, problems
 
@@ -212,7 +212,7 @@ def main():
     for d, n in sorted(by_desig.items(), key=lambda kv: -kv[1]):
         print(f"    {n:>3}  {d}")
     print(f"\n    {len(unique)} people — {by_role.get('faculty', 0)} as faculty, "
-          f"{by_role.get('admin', 0)} as admin (HOD)")
+          f"{by_role.get('hod', 0)} as HOD")
     if dupes:
         print(f"    {len(dupes)} rows share an address with someone above, skipped")
     if problems:
@@ -220,8 +220,8 @@ def main():
         for who, why in problems[:10]:
             print(f"      {who:<6} {why}")
 
-    if by_role.get("admin", 0) != 1:
-        print(f"\n    Note: {by_role.get('admin', 0)} rows look like the HOD. Exactly one is expected.")
+    if by_role.get("hod", 0) != 1:
+        print(f"\n    Note: {by_role.get('hod', 0)} rows look like the HOD. Exactly one is expected.")
 
     if not args.commit:
         print("\n  Nothing written. Re-run with --commit to create these accounts.\n")

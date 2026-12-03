@@ -32,6 +32,7 @@ const users = [
   { email: `dev.student@${domain}`, full_name: "Aarav Sharma", role: "student", usn: "23AD014" },
   { email: `dev.faculty@${domain}`, full_name: "Dr. Meera Rao", role: "faculty", usn: null },
   { email: `dev.admin@${domain}`, full_name: "NEST Admin", role: "admin", usn: null },
+  { email: `dev.hod@${domain}`, full_name: "NEST HOD", role: "hod", usn: null },
 ];
 
 // Short on purpose: these are throwaway dev logins typed dozens of times a day.

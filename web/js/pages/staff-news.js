@@ -6,7 +6,7 @@
 (async function () {
   'use strict';
   var N = NEST, sb = N.sb, esc = N.esc, must = N.must;
-  var me = await N.requireRole(['faculty', 'admin']);
+  var me = await N.requireRole(['faculty', 'admin', 'hod']);
   var term = await N.currentTerm();
   var app = N.shell(me, { active: 'news', title: 'News & events', sub: 'Post news or an event for your students.' });
 
@@ -55,7 +55,7 @@
     N.$('count').textContent = rows.length ? rows.length + ' post' + (rows.length === 1 ? '' : 's') : '';
     N.$('list').innerHTML = rows.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>Posted</th><th>Type</th><th>Title</th><th>For</th><th>By</th><th></th></tr></thead><tbody>' +
       rows.map(function (p) {
-        var mine = p.posted_by === me.id || me.role === 'admin';
+        var mine = p.posted_by === me.id || me.role === 'admin' || me.role === 'hod';
         return '<tr><td class="dim">' + esc(N.fmtDate(N.localISO(new Date(p.created_at)), { day: 'numeric', month: 'short' })) + '</td>' +
           '<td><span class="pill muted">' + esc(KIND[p.kind] || p.kind) + '</span></td>' +
           '<td>' + esc(p.title) + (p.event_on ? ' <span class="dim">· ' + esc(N.fmtDate(p.event_on, { day: 'numeric', month: 'short' })) + '</span>' : '') + '</td>' +

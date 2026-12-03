@@ -8,10 +8,11 @@
 (async function () {
   'use strict';
   var N = NEST, sb = N.sb, esc = N.esc, must = N.must;
-  var me = await N.requireRole(['faculty', 'admin']);
+  var me = await N.requireRole(['faculty', 'admin', 'hod']);
   var term = await N.currentTerm();
-  var back = me.role === 'admin' ? 'people.html' : 'mentees.html';
-  var app = N.shell(me, { active: me.role === 'admin' ? 'people' : 'mentees', title: 'Student report' });
+  var dept = me.role === 'admin' || me.role === 'hod';
+  var back = dept ? 'people.html' : 'mentees.html';
+  var app = N.shell(me, { active: dept ? 'people' : 'mentees', title: 'Student report' });
 
   var sid = N.param('s');
   var p = sid && /^[0-9a-f-]{36}$/i.test(sid)
@@ -96,7 +97,7 @@
       (certs.length ? '<ul class="list">' + certs.map(function (c) {
         return '<li><div class="list-row"><div><div class="title-line">' + esc(c.title) + '</div><div class="meta-line">' + esc([c.provider, c.issued_on ? N.fmtDate(c.issued_on) : null].filter(Boolean).join(' · ')) + '</div></div>' +
           // the HOD can take out one uploaded or verified by mistake; nobody else can remove a verified one
-          (me.role === 'admin' ? '<div class="row no-print"><button class="btn sm danger" data-rmcert="' + esc(c.id) + '">Remove</button></div>' : '') + '</div></li>';
+          (dept ? '<div class="row no-print"><button class="btn sm danger" data-rmcert="' + esc(c.id) + '">Remove</button></div>' : '') + '</div></li>';
       }).join('') + '</ul>' : '<p class="empty">None verified yet.</p>') + '<p class="msg no-print" id="certMsg" role="status"></p></section>');
 
   app.addEventListener('click', async function (e) {

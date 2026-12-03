@@ -1,10 +1,10 @@
-/* HOD people: everyone with an account. Creating accounts needs the secret
+/* People (office admin and HOD): everyone with an account. Creating accounts needs the secret
    key, which can never be in a browser page — that arrives with the backend.
    Until then, accounts come from the import and seed scripts. */
 (async function () {
   'use strict';
   var N = NEST, sb = N.sb, esc = N.esc, must = N.must;
-  var me = await N.requireRole('admin');
+  var me = await N.requireRole(['admin', 'hod']);
   var term = await N.currentTerm();   // pages show the current term's sections
   var app = N.shell(me, { active: 'people', title: 'People', sub: 'Everyone with an account.' });
 
@@ -16,7 +16,7 @@
   var people = res[0].data || [];
   var section = {}; (res[1].data || []).forEach(function (r) { section[r.student_id] = N.sectionLabel(r.sections); });
   var mentor = {}; (res[2].data || []).forEach(function (r) { mentor[r.student_id] = r.profiles ? r.profiles.full_name : ''; });
-  var ROLE = { student: ['muted', 'Student'], faculty: ['ok', 'Faculty'], admin: ['risk', 'HOD'] };
+  var ROLE = { student: ['muted', 'Student'], faculty: ['ok', 'Faculty'], hod: ['risk', 'HOD'], admin: ['watch', 'Admin'] };
   function n(r) { return people.filter(function (p) { return p.role === r; }).length; }
 
   var role = 'all', q = '';
@@ -24,12 +24,12 @@
     '<section class="stats">' +
       '<div class="stat"><div class="eyebrow">Students</div><div class="stat-value">' + n('student') + '</div></div>' +
       '<div class="stat"><div class="eyebrow">Faculty</div><div class="stat-value">' + n('faculty') + '</div></div>' +
-      '<div class="stat"><div class="eyebrow">HOD</div><div class="stat-value">' + n('admin') + '</div></div>' +
+      '<div class="stat"><div class="eyebrow">HOD &amp; office</div><div class="stat-value">' + (n('hod') + n('admin')) + '</div></div>' +
     '</section>' +
-    '<div class="banner"><b>Adding accounts</b> is not on this page yet. Creating a login needs a secret key that must never be in a web page, so it arrives with the backend. Until then use <code>scripts/import-roster.py</code> (students) and <code>scripts/import-faculty.py</code> (faculty).</div>' +
+    (me.role === 'hod' ? '' : '<div class="banner"><b>Adding accounts</b> is not on this page yet. Creating a login needs a secret key that must never be in a web page, so it arrives with the backend. Until then use <code>scripts/import-roster.py</code> (students) and <code>scripts/import-faculty.py</code> (faculty).</div>') +
     '<section class="card"><div class="tools">' +
       '<input id="q" type="search" placeholder="Search name, USN or email" style="flex:1;min-width:220px" aria-label="Search">' +
-      '<div class="seg" role="group" aria-label="Role">' + [['all', 'Everyone'], ['student', 'Students'], ['faculty', 'Faculty'], ['admin', 'HOD']].map(function (o) {
+      '<div class="seg" role="group" aria-label="Role">' + [['all', 'Everyone'], ['student', 'Students'], ['faculty', 'Faculty'], ['hod', 'HOD'], ['admin', 'Admin']].map(function (o) {
         return '<button type="button" data-role="' + o[0] + '" aria-pressed="' + (o[0] === role) + '">' + o[1] + '</button>';
       }).join('') + '</div></div>' +
       '<div id="list"></div></section>';

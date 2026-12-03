@@ -1,12 +1,14 @@
-/* HOD structure: sections, subjects, and who teaches what where. Everything
+/* Structure: sections, subjects, and who teaches what where. The office
+   admin changes it; the HOD sees the same page without the controls. Everything
    else (attendance, marks, timetable) hangs off a teaching assignment. The
    "admin writes …" policies decide whether each write lands. */
 (async function () {
   'use strict';
   var N = NEST, sb = N.sb, esc = N.esc, must = N.must;
-  var me = await N.requireRole('admin');
+  var me = await N.requireRole(['admin', 'hod']);
   var term = await N.currentTerm();   // pages show the current term's sections
-  var app = N.shell(me, { active: 'structure', title: 'Structure', sub: 'Sections, subjects, and who teaches what.' });
+  var edit = me.role === 'admin';      // the HOD sees the structure; the office changes it
+  var app = N.shell(me, { active: 'structure', title: 'Structure', sub: 'Sections, subjects, and who teaches what.' + (edit ? '' : ' Changes are made by the office admin.') });
 
   async function load() {
     var res = await Promise.all([
@@ -35,9 +37,9 @@
       (terms.length ? '<div class="table-wrap"><table class="data compact"><thead><tr><th>Term</th><th>From</th><th>To</th><th></th></tr></thead><tbody>' +
         terms.map(function (t) {
           return '<tr><td class="subj">' + esc(t.name) + '</td><td>' + esc(N.fmtDate(t.starts_on)) + '</td><td>' + esc(N.fmtDate(t.ends_on)) + '</td>' +
-            '<td class="actions">' + (t.is_current ? '<span class="pill ok">Current</span>' : '<button class="btn sm" data-current="' + esc(t.id) + '">Make current</button>') + '</td></tr>';
+            '<td class="actions">' + (t.is_current ? '<span class="pill ok">Current</span>' : edit ? '<button class="btn sm" data-current="' + esc(t.id) + '">Make current</button>' : '') + '</td></tr>';
         }).join('') + '</tbody></table></div>' : '<p class="empty">No terms yet.</p>') +
-      '<form data-form="term" class="form-grid" style="align-items:end;margin:18px 0 0" novalidate>' +
+      (!edit ? '' : '<form data-form="term" class="form-grid" style="align-items:end;margin:18px 0 0" novalidate>' +
         '<label class="field">Name<input name="name" placeholder="2027 even semester" maxlength="60" required></label>' +
         '<label class="field">Starts<input name="starts_on" type="date" required></label>' +
         '<label class="field">Ends<input name="ends_on" type="date" required></label>' +
@@ -48,7 +50,7 @@
           '<label class="field">into<select name="to">' + opts(next && next.id) + '</select></label>' +
           '<button class="btn">Promote</button></form>' +
         '<p class="note">Every section below semester 8 gets its next-semester section in the new term, with the same students. Semester 8 graduates. Subjects, teachers and the timetable are set again for the new term.</p>' +
-        '<p class="msg" data-msg="promote"></p>' : '') +
+        '<p class="msg" data-msg="promote"></p>' : '')) +
     '</section>';
   }
 
@@ -63,22 +65,22 @@
         (sections.length ? '<div class="table-wrap"><table class="data compact"><thead><tr><th>Section</th><th>Students</th></tr></thead><tbody>' +
           sections.map(function (s) { return '<tr><td class="subj">' + esc(N.sectionLabel(s)) + '</td><td class="n">' + (size[s.id] || 0) + '</td></tr>'; }).join('') +
           '</tbody></table></div>' : '<p class="empty">No sections yet.</p>') +
-        '<form data-form="section" class="form-grid" style="align-items:end;margin:18px 0 0" novalidate>' +
+        (!edit ? '' : '<form data-form="section" class="form-grid" style="align-items:end;margin:18px 0 0" novalidate>' +
           '<label class="field">Department<input name="dept" placeholder="CSE" maxlength="10" required></label>' +
           '<label class="field">Semester<input name="semester" type="number" min="1" max="8" value="5" required></label>' +
           '<label class="field">Section<input name="name" placeholder="A" maxlength="3" required></label>' +
-          '<button class="btn primary">Add section</button></form><p class="msg" data-msg="section"></p>' +
+          '<button class="btn primary">Add section</button></form><p class="msg" data-msg="section"></p>') +
       '</section>' +
       '<section class="card"><div class="card-head"><h2>Subjects</h2><span class="aside">' + subjects.length + '</span></div>' +
         (subjects.length ? '<div class="table-wrap"><table class="data compact"><thead><tr><th>Code</th><th>Subject</th><th>Sem</th><th>Credits</th></tr></thead><tbody>' +
           subjects.map(function (s) { return '<tr><td class="code">' + esc(s.code) + '</td><td>' + esc(s.name) + '</td><td class="n">' + s.semester + '</td><td class="n">' + s.credits + '</td></tr>'; }).join('') +
           '</tbody></table></div>' : '<p class="empty">No subjects yet.</p>') +
-        '<form data-form="subject" class="form-grid" style="align-items:end;margin:18px 0 0" novalidate>' +
+        (!edit ? '' : '<form data-form="subject" class="form-grid" style="align-items:end;margin:18px 0 0" novalidate>' +
           '<label class="field">Code<input name="code" placeholder="BCS501" maxlength="12" required></label>' +
           '<label class="field">Name<input name="name" placeholder="Machine Learning" maxlength="80" required></label>' +
           '<label class="field">Semester<input name="semester" type="number" min="1" max="8" value="5" required></label>' +
           '<label class="field">Credits<input name="credits" type="number" min="0" max="10" value="4"></label>' +
-          '<button class="btn primary">Add subject</button></form><p class="msg" data-msg="subject"></p>' +
+          '<button class="btn primary">Add subject</button></form><p class="msg" data-msg="subject"></p>') +
       '</section></div>' +
 
       '<section class="card"><div class="card-head"><h2>Who teaches what</h2><span class="aside">One teacher per subject per section, or per lab batch or elective</span></div>' +
@@ -86,11 +88,11 @@
           assignments.map(function (a) {
             var n = groupSize[a.id] || 0;
             return '<tr><td class="subj">' + esc(N.sectionLabel(a.sections)) + '</td><td>' + esc(a.subjects.name) + ' <span class="code">' + esc(a.subjects.code) + '</span></td>' +
-              '<td>' + (a.group_name ? esc(a.group_name) + ' <button class="btn sm" data-members="' + esc(a.id) + '">' + (n ? n + ' student' + (n === 1 ? '' : 's') : 'Add students') + '</button>' : '<span class="dim">Whole section</span>') + '</td>' +
-              '<td>' + esc(a.profiles.full_name) + '</td><td class="actions"><button class="btn sm danger" data-remove="' + esc(a.id) + '">Remove</button></td></tr>';
+              '<td>' + (a.group_name ? esc(a.group_name) + ' <button class="btn sm" data-members="' + esc(a.id) + '">' + (n ? n + ' student' + (n === 1 ? '' : 's') : edit ? 'Add students' : 'No students yet') + '</button>' : '<span class="dim">Whole section</span>') + '</td>' +
+              '<td>' + esc(a.profiles.full_name) + '</td><td class="actions">' + (edit ? '<button class="btn sm danger" data-remove="' + esc(a.id) + '">Remove</button>' : '') + '</td></tr>';
           }).join('') + '</tbody></table></div>' : '<p class="empty">No one is assigned yet.</p>') +
         '<div data-members-panel></div>' +
-        (sections.length && subjects.length && faculty.length ?
+        (!edit ? '' : sections.length && subjects.length && faculty.length ?
           '<form data-form="assignment" class="form-grid" style="align-items:end;margin:18px 0 0" novalidate>' +
             '<label class="field">Section<select name="section_id">' + sections.map(function (s) { return '<option value="' + esc(s.id) + '">' + esc(N.sectionLabel(s)) + '</option>'; }).join('') + '</select></label>' +
             '<label class="field">Subject<select name="subject_id">' + subjects.map(function (s) { return '<option value="' + esc(s.id) + '">' + esc(s.code + ' · ' + s.name) + '</option>'; }).join('') + '</select></label>' +
@@ -122,7 +124,13 @@
     (res[1].data || []).forEach(function (g) { inIt[g.student_id] = true; });
     panel.innerHTML = '<div class="card" style="margin-top:18px"><div class="card-head"><h2>' + esc(a.subjects.name) + ' · ' + esc(N.classLabel(a.sections, a.group_name)) + '</h2>' +
         '<span class="aside" data-count></span></div>' +
-      (people.length ?
+      (people.length && !edit ?
+        '<div class="table-wrap" style="max-height:420px;overflow:auto"><table class="data compact"><tbody>' +
+          people.filter(function (p) { return inIt[p.student_id]; }).map(function (p) {
+            return '<tr><td class="code">' + esc(p.usn || '') + '</td><td>' + esc(p.full_name) + '</td></tr>';
+          }).join('') + '</tbody></table></div>' +
+        '<div style="margin-top:14px"><button type="button" class="btn" data-close-members>Close</button></div>'
+      : people.length ?
         '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">' +
           '<button type="button" class="btn sm" data-pick="first">First half by USN</button>' +
           '<button type="button" class="btn sm" data-pick="second">Second half by USN</button>' +
@@ -144,6 +152,7 @@
   function boxes() { return Array.prototype.slice.call(app.querySelectorAll('[data-stu]')); }
   function count() {
     var c = app.querySelector('[data-count]'); if (!c) return;
+    if (!edit) { c.textContent = (groupSize[editing] || 0) + ' in this class'; return; }
     var n = boxes().filter(function (b) { return b.checked; }).length;
     c.textContent = n + ' of ' + boxes().length + ' in this class';
   }
@@ -173,6 +182,7 @@
 
   app.addEventListener('submit', async function (e) {
     e.preventDefault();
+    if (!edit) return;
     var f = e.target, kind = f.getAttribute('data-form'), el = f.elements, row, table, dup;
     if (kind === 'section') {
       row = { dept: el.dept.value.trim().toUpperCase(), semester: Number(el.semester.value), name: el.name.value.trim().toUpperCase() };

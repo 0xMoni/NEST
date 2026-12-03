@@ -5,9 +5,9 @@
   var me = await N.requireRole(null);
   var term = await N.currentTerm();   // pages show the current term's sections
   var app = N.shell(me, { active: 'account', title: 'Account', sub: 'Your details, and your password.' });
-  var ROLE = { student: 'Student', faculty: 'Faculty', admin: 'HOD' };
+  var ROLE = { student: 'Student', faculty: 'Faculty', admin: 'Office admin', hod: 'HOD' };
 
-  var rows = [['Name', esc(me.full_name)], ['Role', '<span class="pill ' + (me.role === 'admin' ? 'risk' : me.role === 'faculty' ? 'ok' : 'muted') + '">' + ROLE[me.role] + '</span>'], ['Email', esc(me.email || '—')]];
+  var rows = [['Name', esc(me.full_name)], ['Role', '<span class="pill ' + (me.role === 'admin' || me.role === 'hod' ? 'risk' : me.role === 'faculty' ? 'ok' : 'muted') + '">' + ROLE[me.role] + '</span>'], ['Email', esc(me.email || '—')]];
 
   if (me.role === 'student') {
     var res = await Promise.all([
