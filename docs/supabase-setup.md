@@ -87,6 +87,7 @@ already applied"* instead of running out of order. To see what a database has:
 | `20261120020000_certificates.sql` | Certificates: students upload to the private `certificates` Storage bucket, their mentor verifies or rejects (with a reason), the HOD sees all |
 | `20261121000000_hod_removes_certificates.sql` | The HOD can remove any certificate and its file (from the student's report page); students and mentors still can't remove a verified one |
 | `20261127000000_certificate_checks.sql` | Room for the automatic certificate check's findings (`auto_check`, `file_sha256`); only the `check-certificate` Edge Function can write them. Deploy the function too — see below |
+| `20261203000000_class_groups.sql` | Lab batches and electives: a class can be for one group of a section (`faculty_assignments.group_name`, members in `class_group_students`); two groups can share a period; class lists, attendance, marks, a student's timetable and the exports follow the group. Load a timetable with `scripts/import-timetable.py` |
 
 **Run `20261118000000`, `20261118010000` and `20261119000000` before using the
 current pages**, in that order: the pages read the views the first two create

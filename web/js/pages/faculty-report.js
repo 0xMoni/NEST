@@ -7,8 +7,8 @@
   var term = await N.currentTerm();   // pages show the current term's sections
   var app = N.shell(me, { active: 'report', title: 'Class report', sub: 'Attendance per student, for one class at a time.' });
 
-  var as = await must(N.inTerm(sb.from('faculty_assignments').select('id, section_id, subject_id, sections!inner(dept, semester, name), subjects!inner(code, name)').eq('faculty_id', me.id), 'sections.term_id', term));
-  var classes = (as.data || []).sort(function (a, b) { return (a.subjects.code + N.sectionLabel(a.sections)).localeCompare(b.subjects.code + N.sectionLabel(b.sections)); });
+  var as = await must(N.inTerm(sb.from('faculty_assignments').select('id, section_id, subject_id, group_name, sections!inner(dept, semester, name), subjects!inner(code, name)').eq('faculty_id', me.id), 'sections.term_id', term));
+  var classes = (as.data || []).sort(function (a, b) { return (a.subjects.code + N.classLabel(a.sections, a.group_name)).localeCompare(b.subjects.code + N.classLabel(b.sections, b.group_name)); });
   if (!classes.length) {
     app.innerHTML = '<div class="card"><p class="empty">You are not assigned to any class yet. The HOD sets this.</p></div>';
     return;
@@ -19,7 +19,7 @@
 
   var res = await Promise.all([
     // The roster view: name and USN only. Subject teachers can't read students' profiles.
-    must(sb.from('v_class_roster').select('student_id, full_name, usn').eq('section_id', chosen.section_id)),
+    must(sb.from('v_class_members').select('student_id, full_name, usn').eq('assignment_id', chosen.id)),
     must(sb.from('v_student_attendance').select('student_id, held, attended, percentage, short').eq('section_id', chosen.section_id).eq('subject_id', chosen.subject_id)),
     must(sb.from('attendance_sessions').select('id', { count: 'exact', head: true }).eq('assignment_id', chosen.id))
   ]);
@@ -46,10 +46,10 @@
 
   app.innerHTML =
     '<div class="tools"><label class="field" style="min-width:280px">Class<select id="pick">' + classes.map(function (c) {
-      return '<option value="' + esc(c.id) + '"' + (c.id === chosen.id ? ' selected' : '') + '>' + esc(c.subjects.name) + ' · ' + esc(N.sectionLabel(c.sections)) + '</option>';
+      return '<option value="' + esc(c.id) + '"' + (c.id === chosen.id ? ' selected' : '') + '>' + esc(c.subjects.name) + ' · ' + esc(N.classLabel(c.sections, c.group_name)) + '</option>';
     }).join('') + '</select></label></div>' +
     '<section class="stats">' +
-      '<div class="stat"><div class="eyebrow">Classes held</div><div class="stat-value">' + sessions + '</div><div class="stat-note">' + esc(chosen.subjects.code) + ' · ' + esc(N.sectionLabel(chosen.sections)) + '</div></div>' +
+      '<div class="stat"><div class="eyebrow">Classes held</div><div class="stat-value">' + sessions + '</div><div class="stat-note">' + esc(chosen.subjects.code) + ' · ' + esc(N.classLabel(chosen.sections, chosen.group_name)) + '</div></div>' +
       '<a class="stat' + (short.length ? ' is-risk' : '') + '" href="' + link({ show: 'short' }) + '"><div class="eyebrow">Below 75%</div><div class="stat-value">' + short.length + '<small> of ' + students.length + '</small></div><div class="stat-note">Show only these</div></a>' +
       '<a class="stat" href="' + link({ show: 'edge' }) + '"><div class="eyebrow">One miss away</div><div class="stat-value">' + edge.length + '</div><div class="stat-note">Fine today, short after one more absence</div></a>' +
     '</section>' +

@@ -19,10 +19,10 @@
   async function classList() {
     var res = await Promise.all([
       must(N.inTerm(sb.from('timetable_slots')
-        .select('day_of_week, period, assignment_id, faculty_assignments!inner(faculty_id, sections!inner(dept, semester, name), subjects!inner(code, name))')
+        .select('day_of_week, period, assignment_id, faculty_assignments!inner(faculty_id, group_name, sections!inner(dept, semester, name), subjects!inner(code, name))')
         .eq('faculty_assignments.faculty_id', me.id), 'faculty_assignments.sections.term_id', term).order('day_of_week').order('period')),
       must(sb.from('attendance_sessions').select('assignment_id, period').eq('held_on', today)),
-      must(N.inTerm(sb.from('faculty_assignments').select('id, sections!inner(dept, semester, name), subjects!inner(code, name)').eq('faculty_id', me.id), 'sections.term_id', term))
+      must(N.inTerm(sb.from('faculty_assignments').select('id, group_name, sections!inner(dept, semester, name), subjects!inner(code, name)').eq('faculty_id', me.id), 'sections.term_id', term))
     ]);
     var slots = res[0].data || [], assignments = res[2].data || [];
     var marked = {}; (res[1].data || []).forEach(function (m) { marked[m.assignment_id + ':' + m.period] = true; });
@@ -38,14 +38,14 @@
         slots.map(function (s) {
           var fa = s.faculty_assignments, isToday = s.day_of_week === dow, ok = isToday && marked[s.assignment_id + ':' + s.period];
           return '<tr class="' + (isToday ? 'now' : '') + '"><td class="dim">' + N.DAYS_SHORT[s.day_of_week] + '</td><td class="n">P' + s.period + ' <span class="dim">' + N.periodTime(s.period) + '</span></td>' +
-            '<td class="subj">' + esc(fa.subjects.name) + ' <span class="code">' + esc(fa.subjects.code) + '</span></td><td class="dim">' + esc(N.sectionLabel(fa.sections)) + '</td>' +
+            '<td class="subj">' + esc(fa.subjects.name) + ' <span class="code">' + esc(fa.subjects.code) + '</span></td><td class="dim">' + esc(N.classLabel(fa.sections, fa.group_name)) + '</td>' +
             '<td>' + (!isToday ? '' : ok ? '<span class="pill ok">Marked</span>' : '<span class="pill muted">Not yet</span>') + '</td>' +
             '<td class="actions">' + (isToday ? '<a class="btn sm' + (ok ? '' : ' primary') + '" href="?a=' + encodeURIComponent(s.assignment_id) + '&period=' + s.period + '&date=' + today + '">' + (ok ? 'Edit' : 'Mark') + '</a>' : '') + '</td></tr>';
         }).join('') + '</tbody></table></div>'
       : '<p class="empty">None of your classes are on the timetable yet. You can still mark one below.</p>';
 
     // Extra classes, or a day that was missed: any class, any date, any period.
-    var opts = assignments.map(function (a) { return '<option value="' + esc(a.id) + '">' + esc(a.subjects.name) + ' · ' + esc(N.sectionLabel(a.sections)) + '</option>'; }).join('');
+    var opts = assignments.map(function (a) { return '<option value="' + esc(a.id) + '">' + esc(a.subjects.name) + ' · ' + esc(N.classLabel(a.sections, a.group_name)) + '</option>'; }).join('');
     app.innerHTML =
       '<section class="card"><div class="card-head"><h2>Your timetable</h2><span class="aside">Today\'s classes are highlighted</span></div>' + table + '</section>' +
       '<section class="card"><div class="card-head"><h2>Mark or correct another class</h2><span class="aside">An extra class, or one from an earlier day</span></div>' +
@@ -83,7 +83,7 @@
 
     // Their own class only. Row-level security also lets a mentor read the
     // classes in their mentees' sections, so it alone is not the check.
-    var a = await must(sb.from('faculty_assignments').select('id, section_id, sections!inner(dept, semester, name), subjects!inner(code, name)').eq('id', aid).eq('faculty_id', me.id).maybeSingle());
+    var a = await must(sb.from('faculty_assignments').select('id, section_id, group_name, sections!inner(dept, semester, name), subjects!inner(code, name)').eq('id', aid).eq('faculty_id', me.id).maybeSingle());
     if (!a.data) {
       app.innerHTML = '<div class="card"><p class="msg err">Class not found, or it is not yours.</p><a class="btn" href="attendance.html">Back to your classes</a></div>';
       return;
@@ -91,7 +91,7 @@
     var cls = a.data;
     var res = await Promise.all([
       // The roster view: name and USN only. Subject teachers can't read students' profiles.
-      must(sb.from('v_class_roster').select('student_id, full_name, usn').eq('section_id', cls.section_id)),
+      must(sb.from('v_class_members').select('student_id, full_name, usn').eq('assignment_id', cls.id)),
       must(sb.from('attendance_sessions').select('id').eq('assignment_id', aid).eq('held_on', date).eq('period', period).maybeSingle())
     ]);
     var students = (res[0].data || []).map(function (r) { return { id: r.student_id, full_name: r.full_name, usn: r.usn }; })
@@ -102,10 +102,10 @@
       (rec.data || []).forEach(function (x) { absent.add(x.student_id); });
     }
 
-    N.setHead(cls.subjects.name, N.sectionLabel(cls.sections) + ' · Period ' + period + ' (' + N.periodTime(period) + ') · ' + N.fmtDate(date, { weekday: 'long', day: 'numeric', month: 'long' }));
+    N.setHead(cls.subjects.name, N.classLabel(cls.sections, cls.group_name) + ' · Period ' + period + ' (' + N.periodTime(period) + ') · ' + N.fmtDate(date, { weekday: 'long', day: 'numeric', month: 'long' }));
 
     if (!students.length) {
-      app.innerHTML = '<div class="card"><p class="empty">No students are enrolled in ' + esc(N.sectionLabel(cls.sections)) + ' yet.</p><a class="btn" href="attendance.html">Back</a></div>';
+      app.innerHTML = '<div class="card"><p class="empty">No students are enrolled in ' + esc(N.classLabel(cls.sections, cls.group_name)) + ' yet.</p><a class="btn" href="attendance.html">Back</a></div>';
       return;
     }
 

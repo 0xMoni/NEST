@@ -19,10 +19,10 @@
     rows.push(['USN', esc(me.usn || '—')], ['Section', esc(secs.join(', ') || 'Not enrolled yet')], ['Mentor', esc(mentor ? mentor.full_name : 'Not assigned yet')]);
   } else if (me.role === 'faculty') {
     var r2 = await Promise.all([
-      must(N.inTerm(sb.from('faculty_assignments').select('sections!inner(dept, semester, name), subjects!inner(code, name)').eq('faculty_id', me.id), 'sections.term_id', term)),
+      must(N.inTerm(sb.from('faculty_assignments').select('group_name, sections!inner(dept, semester, name), subjects!inner(code, name)').eq('faculty_id', me.id), 'sections.term_id', term)),
       must(sb.from('mentorships').select('student_id', { count: 'exact', head: true }).eq('mentor_id', me.id))
     ]);
-    var teaches = (r2[0].data || []).map(function (a) { return esc(a.subjects.name) + ' <span class="dim">' + esc(a.subjects.code) + ' · ' + esc(N.sectionLabel(a.sections)) + '</span>'; });
+    var teaches = (r2[0].data || []).map(function (a) { return esc(a.subjects.name) + ' <span class="dim">' + esc(a.subjects.code) + ' · ' + esc(N.classLabel(a.sections, a.group_name)) + '</span>'; });
     rows.push(['Teaches', teaches.length ? teaches.join('<br>') : 'No classes assigned yet'], ['Mentees', String(r2[1].count || 0)]);
   }
 

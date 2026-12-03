@@ -79,7 +79,7 @@
   function registerSheet(X, reg) {
     var c = reg.class;
     var rows = [
-      [c.subject_code + ' · ' + c.subject_name + ' · ' + c.section],
+      [c.subject_code + ' · ' + c.subject_name + ' · ' + c.section + (c.group_name ? ' · ' + c.group_name : '')],
       ['Teacher: ' + (c.faculty_name || '—') + '   ·   ' + range(reg.from, reg.to) + '   ·   P = present, A = absent, blank = not on the roll that day   ·   exported ' + dmy(N.localISO())],
       [],
       ['USN', 'Name'].concat(reg.sessions.map(function (s) { return dmy(s.held_on) + ' P' + s.period; }), ['Held', 'Attended', '%', 'Status'])
@@ -87,7 +87,7 @@
     reg.students.forEach(function (s) {
       rows.push([s.usn || '', s.name].concat(s.marks.map(function (m) { return m || ''; }), [s.held, s.attended, s.percentage, status(s.percentage)]));
     });
-    if (!reg.students.length) rows.push(['No students are enrolled in this section.']);
+    if (!reg.students.length) rows.push([reg.class.group_name ? 'No students are in ' + reg.class.group_name + ' yet.' : 'No students are enrolled in this section.']);
     return sheet(X, rows, 3, [14, 26].concat(reg.sessions.map(function () { return 11; }), [7, 9, 7, 10]));
   }
 
@@ -97,7 +97,7 @@
   async function classWorkbook(assignmentId, kind, from, to) {
     var res = await Promise.all([xlsx(), rpc('attendance_register', { p_assignment_id: assignmentId, p_from: from || null, p_to: to || null })]);
     var X = res[0], reg = res[1], c = reg.class, wb = X.utils.book_new();
-    var label = c.subject_name + ' · ' + c.section + (from || to ? ' · ' + range(from, to) : '');
+    var label = c.subject_name + ' · ' + c.section + (c.group_name ? ' · ' + c.group_name : '') + (from || to ? ' · ' + range(from, to) : '');
     var rows, widths, sheetTitle, base;
 
     if (kind === 'register') {
@@ -106,7 +106,7 @@
         rows.push([s.usn || '', s.name].concat(s.marks.map(function (m) { return m || ''; }), [s.held, s.attended, s.percentage == null ? '' : s.percentage]));
       });
       widths = [14, 28].concat(reg.sessions.map(function () { return 11; }), [7, 9, 7]);
-      sheetTitle = 'Register'; base = 'Attendance ' + c.subject_code + ' ' + c.section;
+      sheetTitle = 'Register'; base = 'Attendance ' + c.subject_code + ' ' + c.section + (c.group_name ? ' ' + c.group_name : '');
     } else {
       rows = [[label + ' · classes held: ' + reg.sessions.length], [], ['USN', 'Name', 'Held', 'Attended', 'Percentage', 'Status']];
       reg.students.forEach(function (s) {
@@ -117,7 +117,7 @@
           p == null ? 'No classes yet' : p < MIN ? 'Below ' + MIN + '%' : edge ? 'One miss away' : 'Fine']);
       });
       widths = [14, 28, 8, 10, 12, 16];
-      sheetTitle = 'Class report'; base = 'Class report ' + c.subject_code + ' ' + c.section;
+      sheetTitle = 'Class report'; base = 'Class report ' + c.subject_code + ' ' + c.section + (c.group_name ? ' ' + c.group_name : '');
     }
 
     var ws = X.utils.aoa_to_sheet(rows);
@@ -142,12 +142,12 @@
       [sum.section.label + ' — attendance by subject (%)'],
       ['Whole term   ·   minimum ' + MIN + '% in every subject   ·   exported ' + dmy(N.localISO())],
       [],
-      ['USN', 'Name'].concat(sum.classes.map(function (c) { return c.subject_code; }), ['Overall %', 'Short in'])
+      ['USN', 'Name'].concat(sum.classes.map(function (c) { return c.subject_code + (c.group_name ? ' ' + c.group_name : ''); }), ['Overall %', 'Short in'])
     ];
     sum.students.forEach(function (s) {
       var shortIn = [];
       var cells = s.subjects.map(function (x, i) {
-        if (x && x.percentage < MIN) shortIn.push(sum.classes[i].subject_code);
+        if (x && x.percentage < MIN) shortIn.push(sum.classes[i].subject_code + (sum.classes[i].group_name ? ' ' + sum.classes[i].group_name : ''));
         return x ? x.percentage : '';
       });
       rows.push([s.usn || '', s.name].concat(cells, [s.percentage, shortIn.join(', ')]));
@@ -155,10 +155,10 @@
     X.utils.book_append_sheet(wb, sheet(X, rows, 3, [14, 26].concat(sum.classes.map(function () { return 9; }), [10, 22])), 'Summary');
 
     var cls = [['Code', 'Subject', 'Teacher', 'Classes held']].concat(sum.classes.map(function (c) {
-      return [c.subject_code, c.subject_name, c.faculty_name || '', c.held];
+      return [c.subject_code, c.subject_name + (c.group_name ? ' (' + c.group_name + ')' : ''), c.faculty_name || '', c.held];
     }));
     X.utils.book_append_sheet(wb, sheet(X, cls, 0, [10, 32, 26, 12]), 'Classes');
-    regs.forEach(function (reg) { X.utils.book_append_sheet(wb, registerSheet(X, reg), sheetName(reg.class.subject_code, taken)); });
+    regs.forEach(function (reg) { X.utils.book_append_sheet(wb, registerSheet(X, reg), sheetName(reg.class.subject_code + (reg.class.group_name ? ' ' + reg.class.group_name : ''), taken)); });
 
     return { X: X, wb: wb, name: fileName(['Attendance', sum.section.label, N.localISO()]), note: sum.students.length + ' students, ' + sum.classes.length + ' subjects' };
   }

@@ -83,15 +83,15 @@
   var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   var DAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-  // Placeholder period times until the college confirms theirs. Everything
-  // that shows a time reads from here, so correcting them is one edit.
+  // The college's periods (CSE timetable, 2026-27 odd semester). Everything
+  // that shows a time reads from here, so a change is one edit.
   var PERIODS = [
-    { n: 1, from: '09:00', to: '09:55' },
-    { n: 2, from: '09:55', to: '10:50' },
-    { n: 3, from: '11:10', to: '12:05' },
-    { n: 4, from: '12:05', to: '13:00' },
-    { n: 5, from: '13:45', to: '14:40' },
-    { n: 6, from: '14:40', to: '15:35' }
+    { n: 1, from: '08:45', to: '09:45' },
+    { n: 2, from: '09:45', to: '10:45' },
+    { n: 3, from: '11:00', to: '12:00' },
+    { n: 4, from: '12:00', to: '13:00' },
+    { n: 5, from: '13:45', to: '14:45' },
+    { n: 6, from: '14:45', to: '15:45' }
   ];
   var BREAK_AFTER = { 2: 'Break', 4: 'Lunch' };
   function toMin(t) { return Number(t.slice(0, 2)) * 60 + Number(t.slice(3)); }
@@ -108,6 +108,8 @@
   function periodTime(n) { var p = PERIODS[n - 1]; return p ? p.from + '–' + p.to : ''; }
 
   function sectionLabel(s) { return s ? s.dept + '-' + s.semester + s.name : ''; }
+  // "CSE-3A" or "CSE-3A · A1" for a lab batch or elective group
+  function classLabel(sec, group) { return sectionLabel(sec) + (group ? ' · ' + group : ''); }
   function pct(attended, held) { return held ? Math.round((1000 * attended) / held) / 10 : null; }
   function initials(name) {
     var parts = String(name || '').replace(/^(dr|prof|mr|ms|mrs)\.?\s+/i, '').trim().split(/\s+/);
@@ -370,7 +372,7 @@
     sb: sb, url: url, homeFor: homeFor, esc: esc, $: $, param: param, must: must, mustAll: mustAll,
     localISO: localISO, isISODate: isISODate, fmtDate: fmtDate, fmtDateTime: fmtDateTime,
     DAYS: DAYS, DAYS_SHORT: DAYS_SHORT, PERIODS: PERIODS, BREAK_AFTER: BREAK_AFTER, periodAt: periodAt, periodTime: periodTime,
-    sectionLabel: sectionLabel, pct: pct, initials: initials, busy: busy, say: say, toast: toast,
+    sectionLabel: sectionLabel, classLabel: classLabel, pct: pct, initials: initials, busy: busy, say: say, toast: toast,
     theme: theme, setTheme: setTheme, getMe: getMe, requireRole: requireRole, mustChange: mustChange, currentTerm: currentTerm, inTerm: inTerm, signOut: signOut,
     shell: shell, setHead: setHead
   };

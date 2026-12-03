@@ -15,7 +15,7 @@
   });
 
   var res = await Promise.all([
-    must(N.inTerm(sb.from('timetable_slots').select('day_of_week, period, assignment_id, faculty_assignments!inner(faculty_id, sections!inner(dept, semester, name), subjects!inner(code, name))')
+    must(N.inTerm(sb.from('timetable_slots').select('day_of_week, period, assignment_id, faculty_assignments!inner(faculty_id, group_name, sections!inner(dept, semester, name), subjects!inner(code, name))')
       .eq('faculty_assignments.faculty_id', me.id), 'faculty_assignments.sections.term_id', term).order('day_of_week').order('period')),
     must(sb.from('attendance_sessions').select('assignment_id, period').eq('held_on', today)),
     must(sb.from('assessments').select('id', { count: 'exact', head: true }).eq('published', false)),
@@ -45,7 +45,7 @@
     ? '<div class="table-wrap"><table class="data compact"><tbody>' + todays.map(function (s) {
         var fa = s.faculty_assignments, ok = marked[s.assignment_id + ':' + s.period];
         return '<tr class="' + (s.period === at.current ? 'now' : '') + '"><td class="n">P' + s.period + '</td><td class="dim">' + N.periodTime(s.period) + '</td>' +
-          '<td class="subj">' + esc(fa.subjects.name) + '</td><td class="dim">' + esc(N.sectionLabel(fa.sections)) + '</td><td class="actions">' +
+          '<td class="subj">' + esc(fa.subjects.name) + '</td><td class="dim">' + esc(N.classLabel(fa.sections, fa.group_name)) + '</td><td class="actions">' +
           (ok ? '<span class="pill ok">Marked</span> <a class="link" href="attendance.html?a=' + encodeURIComponent(s.assignment_id) + '&period=' + s.period + '&date=' + today + '">Edit</a>'
               : '<a class="btn sm primary" href="attendance.html?a=' + encodeURIComponent(s.assignment_id) + '&period=' + s.period + '&date=' + today + '">Mark attendance</a>') +
           '</td></tr>';
@@ -59,7 +59,7 @@
   for (var d = 1; d <= 6; d++) {
     weekHtml += '<tr><th class="day" scope="row">' + N.DAYS_SHORT[d] + '</th>' + N.PERIODS.map(function (p) {
       var fa = grid[d + ':' + p.n];
-      return fa ? '<td class="' + (d === dow ? (p.n === at.current ? 'now' : 'today') : '') + '"><div class="code">' + esc(fa.subjects.code) + '</div><div class="nm">' + esc(N.sectionLabel(fa.sections)) + '</div></td>'
+      return fa ? '<td class="' + (d === dow ? (p.n === at.current ? 'now' : 'today') : '') + '"><div class="code">' + esc(fa.subjects.code) + '</div><div class="nm">' + esc(N.classLabel(fa.sections, fa.group_name)) + '</div></td>'
                 : '<td class="free"></td>';
     }).join('') + '</tr>';
   }

@@ -12,17 +12,19 @@
     var res = await Promise.all([
       must(N.inTerm(sb.from('sections').select('id, dept, semester, name'), 'term_id', term).order('dept').order('semester').order('name')),
       must(sb.from('subjects').select('id, code, name, semester, credits').order('semester').order('code')),
-      must(N.inTerm(sb.from('faculty_assignments').select('id, section_id, subject_id, sections!inner(dept, semester, name), subjects!inner(code, name), profiles!inner(full_name)'), 'sections.term_id', term)),
+      must(N.inTerm(sb.from('faculty_assignments').select('id, section_id, subject_id, group_name, sections!inner(dept, semester, name), subjects!inner(code, name), profiles!inner(full_name)'), 'sections.term_id', term)),
       must(sb.from('profiles').select('id, full_name, designation').eq('role', 'faculty').order('full_name')),
       N.mustAll(function () { return sb.from('section_students').select('section_id, student_id').order('section_id').order('student_id'); }),
       // not must(): a database from before terms has no such table, and the rest still works
-      sb.from('academic_terms').select('id, name, starts_on, ends_on, is_current').order('starts_on', { ascending: false })
+      sb.from('academic_terms').select('id, name, starts_on, ends_on, is_current').order('starts_on', { ascending: false }),
+      N.mustAll(function () { return sb.from('class_group_students').select('assignment_id, student_id').order('assignment_id').order('student_id'); })
     ]);
+    groupSize = {}; (res[6].data || []).forEach(function (g) { groupSize[g.assignment_id] = (groupSize[g.assignment_id] || 0) + 1; });
     terms = res[5].error ? null : (res[5].data || []);
     render(res[0].data || [], res[1].data || [], res[2].data || [], res[3].data || [], res[4].data || []);
   }
 
-  var terms = null;
+  var terms = null, groupSize = {}, editing = null;   // editing: the grouped class whose students are open
 
   function termsCard() {
     if (!terms) return '';
@@ -52,7 +54,8 @@
 
   function render(sections, subjects, assignments, faculty, enrol) {
     var size = {}; enrol.forEach(function (e) { size[e.section_id] = (size[e.section_id] || 0) + 1; });
-    assignments.sort(function (a, b) { return (N.sectionLabel(a.sections) + a.subjects.code).localeCompare(N.sectionLabel(b.sections) + b.subjects.code); });
+    assignments.sort(function (a, b) { return (N.sectionLabel(a.sections) + a.subjects.code + (a.group_name || '')).localeCompare(N.sectionLabel(b.sections) + b.subjects.code + (b.group_name || '')); });
+    byId = {}; assignments.forEach(function (a) { byId[a.id] = a; });
 
     app.innerHTML = termsCard() +
       '<div class="grid2">' +
@@ -78,24 +81,95 @@
           '<button class="btn primary">Add subject</button></form><p class="msg" data-msg="subject"></p>' +
       '</section></div>' +
 
-      '<section class="card"><div class="card-head"><h2>Who teaches what</h2><span class="aside">One teacher per subject per section</span></div>' +
-        (assignments.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>Section</th><th>Subject</th><th>Teacher</th><th></th></tr></thead><tbody>' +
+      '<section class="card"><div class="card-head"><h2>Who teaches what</h2><span class="aside">One teacher per subject per section, or per lab batch or elective</span></div>' +
+        (assignments.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>Section</th><th>Subject</th><th>Batch or elective</th><th>Teacher</th><th></th></tr></thead><tbody>' +
           assignments.map(function (a) {
+            var n = groupSize[a.id] || 0;
             return '<tr><td class="subj">' + esc(N.sectionLabel(a.sections)) + '</td><td>' + esc(a.subjects.name) + ' <span class="code">' + esc(a.subjects.code) + '</span></td>' +
+              '<td>' + (a.group_name ? esc(a.group_name) + ' <button class="btn sm" data-members="' + esc(a.id) + '">' + (n ? n + ' student' + (n === 1 ? '' : 's') : 'Add students') + '</button>' : '<span class="dim">Whole section</span>') + '</td>' +
               '<td>' + esc(a.profiles.full_name) + '</td><td class="actions"><button class="btn sm danger" data-remove="' + esc(a.id) + '">Remove</button></td></tr>';
           }).join('') + '</tbody></table></div>' : '<p class="empty">No one is assigned yet.</p>') +
+        '<div data-members-panel></div>' +
         (sections.length && subjects.length && faculty.length ?
           '<form data-form="assignment" class="form-grid" style="align-items:end;margin:18px 0 0" novalidate>' +
             '<label class="field">Section<select name="section_id">' + sections.map(function (s) { return '<option value="' + esc(s.id) + '">' + esc(N.sectionLabel(s)) + '</option>'; }).join('') + '</select></label>' +
             '<label class="field">Subject<select name="subject_id">' + subjects.map(function (s) { return '<option value="' + esc(s.id) + '">' + esc(s.code + ' · ' + s.name) + '</option>'; }).join('') + '</select></label>' +
             '<label class="field">Teacher<select name="faculty_id">' + faculty.map(function (f) { return '<option value="' + esc(f.id) + '">' + esc(f.full_name) + '</option>'; }).join('') + '</select></label>' +
-            '<button class="btn primary">Assign</button></form>'
+            '<label class="field">Batch or elective <span class="dim">(optional)</span><input name="group_name" placeholder="A1, or Full Stack" maxlength="40"></label>' +
+            '<button class="btn primary">Assign</button></form>' +
+          '<p class="note">Leave the batch empty for a class the whole section takes. For a lab batch or an elective, name it (A1, A2, Full Stack…), then choose its students. Two batches can share a period on the timetable.</p>'
           : '<p class="note">Add a section, a subject and at least one faculty account first.</p>') +
         '<p class="msg" data-msg="assignment"></p>' +
       '</section>';
   }
 
   function msg(k) { return app.querySelector('[data-msg="' + k + '"]'); }
+
+  var byId = {};
+
+  // The students of a batch or elective: everyone in the section, ticked if in it.
+  async function openMembers(id) {
+    var a = byId[id], panel = app.querySelector('[data-members-panel]');
+    if (!a || !panel) return;
+    editing = id;
+    panel.innerHTML = '<p class="loading">Loading students…</p>';
+    var res = await Promise.all([
+      N.mustAll(function () { return sb.from('v_class_roster').select('student_id, full_name, usn').eq('section_id', a.section_id).order('usn').order('student_id'); }),
+      N.mustAll(function () { return sb.from('class_group_students').select('student_id').eq('assignment_id', id).order('student_id'); })
+    ]);
+    if (editing !== id) return;
+    var people = res[0].data || [], inIt = {};
+    (res[1].data || []).forEach(function (g) { inIt[g.student_id] = true; });
+    panel.innerHTML = '<div class="card" style="margin-top:18px"><div class="card-head"><h2>' + esc(a.subjects.name) + ' · ' + esc(N.classLabel(a.sections, a.group_name)) + '</h2>' +
+        '<span class="aside" data-count></span></div>' +
+      (people.length ?
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">' +
+          '<button type="button" class="btn sm" data-pick="first">First half by USN</button>' +
+          '<button type="button" class="btn sm" data-pick="second">Second half by USN</button>' +
+          '<button type="button" class="btn sm" data-pick="all">Everyone</button>' +
+          '<button type="button" class="btn sm" data-pick="none">No one</button></div>' +
+        '<div class="table-wrap" style="max-height:420px;overflow:auto"><table class="data compact"><tbody>' +
+          people.map(function (p) {
+            return '<tr><td style="width:36px"><input type="checkbox" data-stu="' + esc(p.student_id) + '"' + (inIt[p.student_id] ? ' checked' : '') + ' aria-label="' + esc(p.full_name) + '"></td>' +
+              '<td class="code">' + esc(p.usn || '') + '</td><td>' + esc(p.full_name) + '</td></tr>';
+          }).join('') + '</tbody></table></div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button type="button" class="btn primary" data-save-members>Save</button>' +
+          '<button type="button" class="btn" data-close-members>Close</button></div><p class="msg" data-msg="members"></p>'
+        : '<p class="empty">No students in ' + esc(N.sectionLabel(a.sections)) + ' yet.</p><button type="button" class="btn" data-close-members>Close</button>') +
+      '</div>';
+    count();
+    panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function boxes() { return Array.prototype.slice.call(app.querySelectorAll('[data-stu]')); }
+  function count() {
+    var c = app.querySelector('[data-count]'); if (!c) return;
+    var n = boxes().filter(function (b) { return b.checked; }).length;
+    c.textContent = n + ' of ' + boxes().length + ' in this class';
+  }
+
+  async function saveMembers(btn) {
+    var id = editing, want = {}, have = {};
+    boxes().forEach(function (b) { if (b.checked) want[b.getAttribute('data-stu')] = true; });
+    await N.busy(btn, 'Saving…', async function () {
+      var cur = await N.mustAll(function () { return sb.from('class_group_students').select('student_id').eq('assignment_id', id).order('student_id'); });
+      (cur.data || []).forEach(function (g) { have[g.student_id] = true; });
+      var add = Object.keys(want).filter(function (k) { return !have[k]; }).map(function (k) { return { assignment_id: id, student_id: k }; });
+      var drop = Object.keys(have).filter(function (k) { return !want[k]; });
+      if (add.length) { var r = await sb.from('class_group_students').insert(add); if (r.error) return N.say(msg('members'), 'err', r.error.message); }
+      for (var i = 0; i < drop.length; i += 100) {
+        var d = await sb.from('class_group_students').delete().eq('assignment_id', id).in('student_id', drop.slice(i, i + 100));
+        if (d.error) return N.say(msg('members'), 'err', d.error.message);
+      }
+      groupSize[id] = Object.keys(want).length;
+      var b = app.querySelector('[data-members="' + id + '"]');
+      if (b) b.textContent = groupSize[id] ? groupSize[id] + ' student' + (groupSize[id] === 1 ? '' : 's') : 'Add students';
+      N.toast('Saved');
+      N.say(msg('members'), 'good', 'Saved. ' + groupSize[id] + ' student' + (groupSize[id] === 1 ? '' : 's') + ' in this class.');
+    });
+  }
+
+  app.addEventListener('change', function (e) { if (e.target.matches('[data-stu]')) count(); });
 
   app.addEventListener('submit', async function (e) {
     e.preventDefault();
@@ -124,8 +198,10 @@
         N.say(msg(kind), 'good', p.data + ' student' + (p.data === 1 ? '' : 's') + ' promoted. Make the new term current when it starts.');
       });
     } else if (kind === 'assignment') {
-      row = { section_id: el.section_id.value, subject_id: el.subject_id.value, faculty_id: el.faculty_id.value };
-      table = 'faculty_assignments'; dup = 'That section already has someone teaching this subject. Remove them first.';
+      row = { section_id: el.section_id.value, subject_id: el.subject_id.value, faculty_id: el.faculty_id.value,
+              group_name: el.group_name.value.trim().replace(/\s+/g, ' ') || null };
+      table = 'faculty_assignments';
+      dup = row.group_name ? 'That section already has ' + row.group_name + ' for this subject. Remove it first.' : 'That section already has someone teaching this subject. Remove them first.';
     } else return;
     await N.busy(f.querySelector('.btn'), 'Saving…', async function () {
       var r = await sb.from(table).insert(row);
@@ -136,6 +212,16 @@
   });
 
   app.addEventListener('click', async function (e) {
+    var m = e.target.closest('[data-members]');
+    if (m) return openMembers(m.getAttribute('data-members'));
+    var pick = e.target.closest('[data-pick]');
+    if (pick) {
+      var all = boxes(), how = pick.getAttribute('data-pick'), half = Math.ceil(all.length / 2);
+      all.forEach(function (b, i) { b.checked = how === 'all' || (how === 'first' && i < half) || (how === 'second' && i >= half); });
+      return count();
+    }
+    if (e.target.closest('[data-save-members]')) return saveMembers(e.target.closest('[data-save-members]'));
+    if (e.target.closest('[data-close-members]')) { editing = null; app.querySelector('[data-members-panel]').innerHTML = ''; return; }
     var c = e.target.closest('[data-current]');
     if (c) {
       if (!confirm('Make this the current term? Every page switches to its sections, timetable and classes.')) return;

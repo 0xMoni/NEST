@@ -15,7 +15,7 @@
 
   async function list() {
     var res = await Promise.all([
-      must(N.inTerm(sb.from('faculty_assignments').select('id, sections!inner(dept, semester, name), subjects!inner(code, name)').eq('faculty_id', me.id), 'sections.term_id', term)),
+      must(N.inTerm(sb.from('faculty_assignments').select('id, group_name, sections!inner(dept, semester, name), subjects!inner(code, name)').eq('faculty_id', me.id), 'sections.term_id', term)),
       must(sb.from('assessments').select('id, title, max_marks, held_on, published, assignment_id, created_at, marks(count)').order('created_at', { ascending: false }))
     ]);
     var as = res[0].data || [], ts = res[1].data || [];
@@ -27,7 +27,7 @@
       return;
     }
 
-    var opts = as.map(function (a) { return '<option value="' + esc(a.id) + '">' + esc(a.subjects.name) + ' · ' + esc(N.sectionLabel(a.sections)) + '</option>'; }).join('');
+    var opts = as.map(function (a) { return '<option value="' + esc(a.id) + '">' + esc(a.subjects.name) + ' · ' + esc(N.classLabel(a.sections, a.group_name)) + '</option>'; }).join('');
     app.innerHTML =
       '<section class="card"><div class="card-head"><h2>New assessment</h2><span class="aside">Starts as a draft</span></div>' +
         '<form id="nf" class="form-grid" style="align-items:end;margin:0" novalidate>' +
@@ -42,7 +42,7 @@
           ts.map(function (t) {
             var a = byId[t.assignment_id], n = t.marks && t.marks[0] ? t.marks[0].count : 0;
             return '<tr><td class="subj">' + esc(t.title) + (t.held_on ? '<div class="meta-line">' + esc(N.fmtDate(t.held_on)) + '</div>' : '') + '</td>' +
-              '<td>' + esc(a.subjects.name) + ' <span class="dim">' + esc(N.sectionLabel(a.sections)) + '</span></td>' +
+              '<td>' + esc(a.subjects.name) + ' <span class="dim">' + esc(N.classLabel(a.sections, a.group_name)) + '</span></td>' +
               '<td class="n">' + Number(t.max_marks) + '</td><td class="n">' + n + '</td>' +
               '<td>' + (t.published ? '<span class="pill ok">Published</span>' : '<span class="pill muted">Draft</span>') + '</td>' +
               '<td class="actions"><a class="btn sm" href="?id=' + encodeURIComponent(t.id) + '">Enter marks</a></td></tr>';
@@ -66,18 +66,18 @@
 
   async function entry(aid) {
     var t = await must(sb.from('assessments')
-      .select('id, title, max_marks, published, assignment_id, faculty_assignments!inner(faculty_id, section_id, sections!inner(dept, semester, name), subjects!inner(code, name))')
+      .select('id, title, max_marks, published, assignment_id, faculty_assignments!inner(faculty_id, section_id, group_name, sections!inner(dept, semester, name), subjects!inner(code, name))')
       .eq('id', aid).maybeSingle());
     if (!t.data || t.data.faculty_assignments.faculty_id !== me.id) {
       app.innerHTML = '<div class="card"><p class="msg err">Not found, or it is not yours.</p><a class="btn" href="marks.html">Back</a></div>';
       return;
     }
     var A = t.data, fa = A.faculty_assignments, max = Number(A.max_marks), published = A.published, dirty = false;
-    N.setHead(A.title + ' · ' + fa.subjects.name, N.sectionLabel(fa.sections) + ' · out of ' + max);
+    N.setHead(A.title + ' · ' + fa.subjects.name, N.classLabel(fa.sections, fa.group_name) + ' · out of ' + max);
 
     var res = await Promise.all([
       // The roster view: name and USN only. Subject teachers can't read students' profiles.
-      must(sb.from('v_class_roster').select('student_id, full_name, usn').eq('section_id', fa.section_id)),
+      must(sb.from('v_class_members').select('student_id, full_name, usn').eq('assignment_id', A.assignment_id)),
       must(sb.from('marks').select('student_id, scored').eq('assessment_id', aid))
     ]);
     var students = (res[0].data || []).map(function (r) { return { id: r.student_id, full_name: r.full_name, usn: r.usn }; }).sort(function (x, y) { return (x.usn || '').localeCompare(y.usn || ''); });
