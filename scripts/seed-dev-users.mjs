@@ -1,5 +1,5 @@
 /**
- * Creates the three placeholder accounts from docs/dev-accounts.md.
+ * Creates one invented account per role (see docs/accounts.md), for a fresh dev project only.
  *
  * Uses the admin API, which needs the service role key — so this runs on your
  * machine only, never in the app. Safe to re-run: existing users are skipped.
@@ -36,7 +36,7 @@ const users = [
 ];
 
 // Short on purpose: these are throwaway dev logins typed dozens of times a day.
-// Real student accounts must never use this — see docs/dev-accounts.md.
+// Real student accounts must never use this — see docs/accounts.md.
 const PASSWORD = process.env.SEED_PASSWORD ?? "123456";
 
 for (const u of users) {

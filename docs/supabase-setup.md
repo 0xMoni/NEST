@@ -96,7 +96,7 @@ current pages**, in that order: the pages read the views the first two create
 until both are in.
 
 The three `20261120…` files follow, in order. After the first, check the term it
-made on the HOD's **Structure** page: it is called *2026–27 odd semester* and runs
+made on the **Structure** page: it is called *2026–27 odd semester* and runs
 1 Aug 2026 to 31 Jan 2027, which is a guess; correct the dates there if they are off.
 
 ### What `lock_down_access` changes
@@ -110,13 +110,13 @@ made on the HOD's **Structure** page: it is called *2026–27 odd semester* and 
 - Department and semester are filled in from each student's section.
 - A class that already has attendance or marks can't be deleted.
 
-After running it, check nobody made themselves HOD while the hole was open. In the
+After running it, check nobody made themselves admin or HOD while the hole was open. In the
 SQL Editor:
 
 ```sql
 select p.email, p.full_name, p.role, u.created_at
   from public.profiles p join auth.users u on u.id = p.id
- where p.role = 'admin'
+ where p.role::text in ('admin', 'hod')
  order by u.created_at;
 ```
 
@@ -159,7 +159,13 @@ and keys.
 Photos and scans have no text to read, so they come out as "couldn't tell" and
 the mentor looks at them. The checks themselves: `node --test supabase/functions/check-certificate/`.
 
-## 5. Seed something to work against
+## 5. Put people in it
+
+**The live project:** the college's faculty, students and timetable, with the
+import scripts in [`accounts.md`](accounts.md). The HOD comes in with the
+faculty list. Make the office admin with the secret key, role `admin`.
+
+**A project to develop against:** invented people instead.
 
 ```
 npm install                          # once: the Supabase library the scripts use
@@ -167,8 +173,7 @@ node scripts/seed-dev-users.mjs      # one account per role
 node scripts/seed-demo-section.mjs   # CSE-5A: 6 subjects, 6 faculty, 24 students, a timetable
 ```
 
-Both are safe to re-run. The demo section is invented people on a real structure —
-the college's own student list is 514 actual people and never goes near this.
+Both are safe to re-run. Never seed these into the live project.
 
 
 ## 6. Point the web pages at it
@@ -207,8 +212,8 @@ Both forms of the link work; this one just survives scanners.
 npm run dev
 ```
 
-Open `http://localhost:3000`, and sign in as `1ep23cs001@eastpoint.ac.in` with
-`123456`. You should land on the student dashboard. Opening `login.html` while
+Open `http://localhost:3000`, and sign in (on a dev project, as
+`1ep23cs001@eastpoint.ac.in` with `123456`). You should land on the student dashboard. Opening `login.html` while
 signed in sends you to your own home instead.
 
 ## The check that actually matters
