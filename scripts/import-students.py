@@ -10,7 +10,9 @@ A student's address is the first of:
   the sheet  the EMAIL ID column (typos like "gamil.com" are corrected, and
              an address two students share is used for neither)
   --emails   an older roster .xlsx (the one scripts/import-roster.py reads);
-             any USN found there gets that address
+             any USN found there gets that address. Leave it out for the
+             2025-26 roster: its gmail addresses don't belong to the students
+             on their rows, and some USN addresses are a row out.
   --extra    a CSV of name,email for students on the list with no USN yet
              (the sheet says DIPLOMA); they are matched by name
   anyone left gets <usn>@--domain
@@ -33,7 +35,9 @@ and note that nothing here prints a student's name or address.
         --emails private-data/roster.xlsx --extra private-data/extra.csv \\
         --aliases private-data/mentor-aliases.csv [--skip-sheet 8] [--commit]
 
-Without --commit it reads, checks and reports, and writes nothing.
+Without --commit it reads, checks and reports, and writes nothing. Run again
+once the college sends missing addresses: accounts already made keep their
+password and get the new address.
 """
 
 import argparse, csv, importlib.util, os, re, sys
@@ -143,6 +147,36 @@ def parse(path, skip):
     return students, pending, problems
 
 
+def address_changes(sb, everyone):
+    """Accounts already made whose address the sheet now gives differently:
+    [(id, usn, new address)]."""
+    have, page = {}, 0
+    while True:
+        rows = sb._call("GET", "/rest/v1/profiles?select=id,usn,email&role=eq.student"
+                               f"&usn=not.is.null&order=usn&limit=1000&offset={page * 1000}")
+        have.update({r["usn"]: (r["id"], (r["email"] or "").lower()) for r in rows})
+        if len(rows) < 1000:
+            return [(have[s["usn"]][0], s["usn"], s["email"]) for s in everyone
+                    if s["usn"] in have and have[s["usn"]][1] != s["email"]]
+        page += 1
+
+
+def change_addresses(sb, todo):
+    """Apply them. One can wait on another (a row given its neighbour's address
+    last time), so go round until nothing more moves. -> USNs left unchanged."""
+    while todo:
+        left = []
+        for uid, usn, mail in todo:
+            try:
+                sb._call("PUT", f"/auth/v1/admin/users/{uid}", {"email": mail, "email_confirm": True})
+            except RuntimeError:
+                left.append((uid, usn, mail))
+        if len(left) == len(todo):
+            return [usn for _, usn, _ in left]
+        todo = left
+    return []
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--file", required=True, help="the mentor list .xlsx")
@@ -177,20 +211,23 @@ def main():
         from_roster = {o["usn"]: o["email"] for o in old if o["email"]}
     # The sheet's own address comes first, then last year's roster. An address
     # two students share can't sign in either of them, so neither keeps it.
+    got_sheet = got_old = made_up = fixed = 0
+    for s in unique:
+        s["source"] = "sheet" if s["email"] else ""
+        if not s["email"] and s["usn"] in from_roster:
+            s["email"] = from_roster[s["usn"]].lower(); s["source"] = "roster"
     count = {}
     for s in unique:
         if s["email"]:
             count[s["email"]] = count.get(s["email"], 0) + 1
-    shared = {e for e, n in count.items() if n > 1}
-    got_sheet = got_old = made_up = fixed = 0
     shared_usns = []
     for s in unique:
-        if s["email"] in shared:
-            shared_usns.append(s["usn"]); s["email"] = ""
-        if s["email"]:
+        if s["email"] and count[s["email"]] > 1:
+            shared_usns.append(s["usn"]); s["email"] = ""; s["source"] = ""
+        if s["source"] == "sheet":
             got_sheet += 1; fixed += s["fixed"]
-        elif s["usn"] in from_roster:
-            s["email"] = from_roster[s["usn"]].lower(); got_old += 1
+        elif s["source"] == "roster":
+            got_old += 1
         else:
             s["email"] = f"{s['usn'].lower()}@{args.domain}"; made_up += 1
 
@@ -267,11 +304,21 @@ def main():
     for where, what, why in problems:
         print(f"    {where}: {what} — {why}")
 
+    moves = address_changes(sb, everyone)
+    if moves:
+        print(f"\n    {len(moves)} students already have an account under a different address; "
+              "it will be changed to the one above")
+
     if not args.commit:
         print("\n  Nothing written. Re-run with --commit to create these accounts.\n")
         return
     if unknown:
         sys.exit("\n  Not writing: add the spellings above to the aliases file first.\n")
+
+    stuck = change_addresses(sb, moves)
+    if moves:
+        print(f"\n    {len(moves) - len(stuck)} addresses changed"
+              + (f"; not changed (address taken): {', '.join(stuck)}" if stuck else ""))
 
     password = roster.starting_password()
     made = existed = failed = linked = 0
