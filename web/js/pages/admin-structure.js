@@ -12,7 +12,7 @@
     var res = await Promise.all([
       must(N.inTerm(sb.from('sections').select('id, dept, semester, name'), 'term_id', term).order('dept').order('semester').order('name')),
       must(sb.from('subjects').select('id, code, name, semester, credits').order('semester').order('code')),
-      must(N.inTerm(sb.from('faculty_assignments').select('id, section_id, subject_id, group_name, sections!inner(dept, semester, name), subjects!inner(code, name), profiles!inner(full_name)'), 'sections.term_id', term)),
+      must(N.inTerm(sb.from('faculty_assignments').select('id, section_id, subject_id, group_name, sections!inner(dept, semester, name), subjects!inner(code, name), profiles!faculty_id!inner(full_name)'), 'sections.term_id', term)),
       must(sb.from('profiles').select('id, full_name, designation').eq('role', 'faculty').order('full_name')),
       N.mustAll(function () { return sb.from('section_students').select('section_id, student_id').order('section_id').order('student_id'); }),
       // not must(): a database from before terms has no such table, and the rest still works

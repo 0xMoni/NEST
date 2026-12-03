@@ -58,7 +58,7 @@
       '<div><span class="eyebrow">Next</span><b>' + (nextClass ? esc(nextClass.name) + ' · ' + N.PERIODS[nextP - 1].from : 'Nothing left today') + '</b></div>' +
     '</div>' +
     '<section class="card"><div class="table-wrap"><table class="tt"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>' +
-    '<p class="foot-note">Breaks: ' + Object.keys(N.BREAK_AFTER).map(function (k) { return N.BREAK_AFTER[k] + ' after P' + k; }).join(', ') + '. Period times are placeholders until the college confirms them.</p></section>' +
+    '<p class="foot-note">Breaks: ' + Object.keys(N.BREAK_AFTER).map(function (k) { return N.BREAK_AFTER[k] + ' after P' + k; }).join(', ') + '.</p></section>' +
     '<section class="card"><div class="card-head"><h2>Subjects</h2></div><ul class="list">' + codes.map(function (c) {
       var s = slots.filter(function (x) { return x.code === c; })[0];
       var n = slots.filter(function (x) { return x.code === c; }).length;

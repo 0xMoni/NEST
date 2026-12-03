@@ -18,7 +18,7 @@
   var active = sections.filter(function (s) { return s.id === N.param('s'); })[0] || sections[0];
 
   var res = await Promise.all([
-    must(sb.from('faculty_assignments').select('id, faculty_id, group_name, subjects!inner(code, name), profiles!inner(full_name)').eq('section_id', active.id)),
+    must(sb.from('faculty_assignments').select('id, faculty_id, group_name, subjects!inner(code, name), profiles!faculty_id!inner(full_name)').eq('section_id', active.id)),
     must(sb.from('timetable_slots').select('id, day_of_week, period, assignment_id, faculty_assignments!inner(section_id)').eq('faculty_assignments.section_id', active.id))
   ]);
   var classes = (res[0].data || []).sort(function (a, b) { return (a.subjects.code + (a.group_name || '')).localeCompare(b.subjects.code + (b.group_name || '')); });
