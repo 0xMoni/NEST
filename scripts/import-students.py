@@ -4,8 +4,11 @@ mentor list.
 
 The mentor list is the one sheet the department keeps current: one tab per
 section ("3-CSE A(I)", "5-CSE-B", "7-CSE C"…), a USN, a name and the mentor
-on every row. It has no email addresses, so those come from elsewhere:
+on every row, and, since the December 2026 copy, an EMAIL ID column.
+A student's address is the first of:
 
+  the sheet  the EMAIL ID column (typos like "gamil.com" are corrected, and
+             an address two students share is used for neither)
   --emails   an older roster .xlsx (the one scripts/import-roster.py reads);
              any USN found there gets that address
   --extra    a CSV of name,email for students on the list with no USN yet
@@ -34,6 +37,7 @@ Without --commit it reads, checks and reports, and writes nothing.
 """
 
 import argparse, csv, importlib.util, os, re, sys
+from decimal import Decimal
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 _spec = importlib.util.spec_from_file_location("roster", os.path.join(HERE, "import-roster.py"))
@@ -56,8 +60,31 @@ def current_mentor(cell):
     return re.sub(r"\s+", " ", (cell or "").split("(")[0]).strip()
 
 
+# Excel keeps some phone numbers as numbers, which come out as "7.204249908E9".
+def phone_of(cell):
+    v = (cell or "").strip()
+    if re.fullmatch(r"\d+(\.\d+)?[eE]\+?\d+", v):
+        v = format(Decimal(v), "f").split(".")[0]
+    ph = re.sub(r"[^\d]", "", v.split("/")[0])
+    return ph[-10:] if len(ph) >= 10 else ""
+
+
+# Typing slips seen in the sheets: "gamil.com", "gmail.con".
+DOMAIN_FIXES = {"gamil.com": "gmail.com", "gmial.com": "gmail.com", "gmail.con": "gmail.com",
+                "gmail.co": "gmail.com", "gmai.com": "gmail.com"}
+
+
+def email_of(cell):
+    """-> (address, was it corrected), or ("", False) if the cell isn't an address."""
+    e = re.sub(r"\s+", "", (cell or "")).lower().rstrip(".")
+    if not re.fullmatch(r"[^@]+@[^@]+\.[a-z]{2,}", e):
+        return "", False
+    user, dom = e.split("@")
+    return (f"{user}@{DOMAIN_FIXES[dom]}", True) if dom in DOMAIN_FIXES else (e, False)
+
+
 def header(rows):
-    """-> (row index, {usn, name, mentor, phone}) or None."""
+    """-> (row index, {usn, name, mentor, phone, email}) or None."""
     for i, r in enumerate(rows[:15]):
         low = {k: re.sub(r"\s+", " ", v.lower()) for k, v in r.items()}
         usn = next((k for k, v in low.items() if v == "usn"), None)
@@ -72,8 +99,9 @@ def header(rows):
         name = next((k for k, v in sorted(low.items()) if "name" in v and k != mentor), None)
         phone = next((k for k, v in sorted(low.items())
                       if ("mobile" in v or "phone" in v) and "parent" not in v), None)
+        email = next((k for k, v in sorted(low.items()) if "mail" in v), None)
         if name:
-            return i, {"usn": usn, "name": name, "mentor": mentor, "phone": phone}
+            return i, {"usn": usn, "name": name, "mentor": mentor, "phone": phone, "email": email}
     return None
 
 
@@ -101,10 +129,11 @@ def parse(path, skip):
                 continue
             row = {"usn": raw if USN_RE.match(raw) else None, "full_name": re.sub(r"\s+", " ", name).title(),
                    "mentor": current_mentor(r.get(cols["mentor"])), "dept": dept, "semester": sem,
-                   "section": sec, "label": label, "email": "", "phone": ""}
+                   "section": sec, "label": label, "email": "", "fixed": False, "phone": ""}
             if cols["phone"]:
-                ph = re.sub(r"[^\d]", "", r.get(cols["phone"]) or "")
-                row["phone"] = ph[-10:] if len(ph) >= 10 else ""
+                row["phone"] = phone_of(r.get(cols["phone"]))
+            if cols["email"]:
+                row["email"], row["fixed"] = email_of(r.get(cols["email"]))
             if row["usn"]:
                 students.append(row)
             elif raw in ("DIPLOMA", ""):
@@ -146,10 +175,22 @@ def main():
     if args.emails:
         old, _, _ = roster.parse(args.emails, None)
         from_roster = {o["usn"]: o["email"] for o in old if o["email"]}
-    got_old = made_up = 0
+    # The sheet's own address comes first, then last year's roster. An address
+    # two students share can't sign in either of them, so neither keeps it.
+    count = {}
     for s in unique:
-        if s["usn"] in from_roster:
-            s["email"] = from_roster[s["usn"]]; got_old += 1
+        if s["email"]:
+            count[s["email"]] = count.get(s["email"], 0) + 1
+    shared = {e for e, n in count.items() if n > 1}
+    got_sheet = got_old = made_up = fixed = 0
+    shared_usns = []
+    for s in unique:
+        if s["email"] in shared:
+            shared_usns.append(s["usn"]); s["email"] = ""
+        if s["email"]:
+            got_sheet += 1; fixed += s["fixed"]
+        elif s["usn"] in from_roster:
+            s["email"] = from_roster[s["usn"]].lower(); got_old += 1
         else:
             s["email"] = f"{s['usn'].lower()}@{args.domain}"; made_up += 1
 
@@ -198,8 +239,13 @@ def main():
     for (d, sem, sec), g in sorted(by_section.items()):
         print(f"    {d}-{sem}{sec}  {len(g):>3} students, {sum(1 for s in g if s['mentor_id']):>3} with a mentor")
     print(f"\n    {len(everyone)} students in {len(by_section)} sections")
-    print(f"    addresses: {got_old} from the old roster, {len(no_usn_in)} from --extra, "
-          f"{made_up} made up as <usn>@{args.domain}")
+    print(f"    addresses: {got_sheet} from the sheet, {got_old} from the old roster, "
+          f"{len(no_usn_in)} from --extra, {made_up} made up as <usn>@{args.domain}")
+    if fixed:
+        print(f"    {fixed} addresses had a typo in the domain (gamil.com, gmail.con), corrected")
+    if shared_usns:
+        print(f"    {len(shared_usns)} students share an address with another student, so it was not used: "
+              + ", ".join(sorted(shared_usns)))
     if no_usn_in:
         print(f"    {len(no_usn_in)} have no USN yet and go in on their address alone")
     if no_usn_out:
