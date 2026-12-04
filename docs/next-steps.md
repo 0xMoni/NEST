@@ -39,7 +39,7 @@
 - [ ] AI roadmap and quiz
 - [ ] Certificates: read text from photos and scans (OCR)
 
-## Later (see `docs/teacher-features.md`)
+## Later
 
 - [ ] The office admin enrols students and assigns mentors from the app (today: the import scripts)
 - [ ] Tasks and reminders

@@ -2,9 +2,8 @@
    student's name on it, which provider issued it, and does its
    verification link point at that provider's own site.
 
-   A port of backend/certifications/validator.py and providers.py, so the
-   Edge Function can run it. Plain JavaScript with no imports, so it runs
-   in Deno (the Edge Function) and in Node (the tests).
+   Plain JavaScript with no imports, so it runs in Deno (the Edge
+   Function) and in Node (the tests).
 
    Outcomes, as advice to the mentor (the mentor decides):
    - verified: looks genuine. Certificate, the student's name, a known

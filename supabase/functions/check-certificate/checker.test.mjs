@@ -1,5 +1,4 @@
 // node --test supabase/functions/check-certificate/
-// The same cases as backend/tests/test_certifications.py.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { checkText, fileKindOk, findIssued, nameMatches } from './checker.mjs';

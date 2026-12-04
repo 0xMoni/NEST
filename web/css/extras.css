@@ -33,7 +33,6 @@
 .nw-events { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
 .nw-ev { display: flex; flex-direction: column; gap: 10px; padding: 20px; border-radius: 14px; height: 100%; background: var(--surface); border: 1px solid var(--border); text-decoration: none; color: inherit; transition: border-color .15s, transform .15s, box-shadow .2s; }
 .nw-ev:hover { border-color: var(--border-strong); transform: translateY(-2px); }
-.nw-ev.flash { border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold-soft); }
 .nw-ev-top { display: flex; gap: 14px; align-items: center; }
 .nw-date { width: 52px; flex: none; text-align: center; padding: 6px 0; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); }
 .nw-date .d { font-family: var(--head); font-weight: 600; font-size: 20px; line-height: 1.1; }
@@ -49,7 +48,6 @@
 .nw-ev .go svg { width: 14px; height: 14px; }
 .nw-ev:hover .go { text-decoration: underline; }
 .nw-empty { padding: 28px; border-radius: 14px; border: 1px dashed var(--border-strong); text-align: center; color: var(--muted); font-size: 15px; }
-.nw-sample { font-size: 13px; color: var(--faint); margin: 0 0 16px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* ---- Online certifications ---- */

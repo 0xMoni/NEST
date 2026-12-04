@@ -51,5 +51,4 @@ what to show, so a change to who can see what is a migration, never a page edit.
   sections and verifies certificates.
 - **Certificates.** Students upload to a private Storage bucket; the
   `check-certificate` Edge Function reads each one and advises the mentor, who
-  decides. (`backend/` is the original Python checker, kept for its Google Drive
-  filing, which the app doesn't use.)
+  decides.

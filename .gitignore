@@ -17,7 +17,7 @@
 *.pdf
 private-data/
 
-# Python bytecode from scripts/ and backend/
+# Python bytecode from scripts/
 __pycache__/
 *.pyc
 
@@ -25,10 +25,3 @@ __pycache__/
 .DS_Store
 *.pem
 npm-debug.log*
-
-# Next.js build output from the old app (huge; broke a push with a 109 MB file)
-/.next/
-next-env.d.ts
-
-# TypeScript build cache
-*.tsbuildinfo
