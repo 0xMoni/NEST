@@ -48,17 +48,32 @@
   </section>
 </div>
 
+<script>
+// Prevent native GET submission (? reload) if the user clicks Log in while external scripts are still loading.
+(function () {
+  var f = document.getElementById('f');
+  f._earlyGuard = function (e) {
+    e.preventDefault();
+    var box = document.getElementById('alert'), txt = document.getElementById('alertText');
+    if (box && txt) {
+      txt.textContent = 'Still loading sign-in services — please wait a moment and try again.';
+      box.classList.remove('ok');
+      box.hidden = false;
+    }
+  };
+  f.addEventListener('submit', f._earlyGuard);
+})();
+</script>
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="js/api.js"></script>
 <script src="js/auth.js"></script>
 <script>
-(async function () {
-  var $ = NEST.$, email = $('email'), pw = $('password');
+(function () {
+  var $ = NEST.$, email = $('email'), pw = $('password'), form = $('f');
+  var submitting = false;
 
-  // Already signed in: go straight to where this person belongs.
-  var me = await NEST.getMe().catch(function () { return null; });
-  if (me) return location.replace(NEST.mustChange(me) ? 'change-password.html' : NEST.homeFor(me.role));
+  if (form._earlyGuard) form.removeEventListener('submit', form._earlyGuard);
 
   if (NEST.param('reset') === '1') AUTH.show('Password changed. Sign in with the new one.', true);
 
@@ -66,7 +81,7 @@
   pw.addEventListener('blur', function () { $('caps').hidden = true; });
   function caps(e) { $('caps').hidden = !(e.getModifierState && e.getModifierState('CapsLock')); }
 
-  $('f').addEventListener('submit', async function (e) {
+  form.addEventListener('submit', async function (e) {
     e.preventDefault(); AUTH.hide();
     var v = email.value.trim();
     if (!v || !pw.value) return AUTH.fail('Enter your email and your password.', v ? pw : email);
@@ -75,19 +90,36 @@
     // with the backend; until then everyone signs in with their email.
     if (v.indexOf('@') < 0) return AUTH.fail('Signing in with a USN is not available yet. Use your college email.', email);
     var go = $('go'); go.disabled = true; go.textContent = 'Signing in…';
-    var r = await NEST.sb.auth.signInWithPassword({ email: v.toLowerCase(), password: pw.value });
-    if (r.error) {
+    submitting = true;
+    try {
+      var r = await NEST.sb.auth.signInWithPassword({ email: v.toLowerCase(), password: pw.value });
+      if (r.error) {
+        go.disabled = false; go.textContent = 'Log in';
+        submitting = false;
+        if (r.error.name === 'AuthRetryableFetchError' || r.error.status === 0 || /fetch|network|timeout/i.test(r.error.message || '')) {
+          return AUTH.fail('Could not reach the sign-in server. Check your internet connection or Supabase project status.', email);
+        }
+        // One message for every credential failure, so it can't be used to find out who has an account.
+        return AUTH.fail("Those details don't match an account.", pw);
+      }
+      var who = await NEST.getMe().catch(function () { return null; });
+      if (!who) {
+        go.disabled = false; go.textContent = 'Log in';
+        submitting = false;
+        return AUTH.fail('Signed in, but this account has no NEST profile. Ask the HOD to check it.', email);
+      }
+      location.replace(NEST.mustChange(who) ? 'change-password.html' : NEST.homeFor(who.role));
+    } catch (err) {
       go.disabled = false; go.textContent = 'Log in';
-      // One message for every failure, so it can't be used to find out who has an account.
-      return AUTH.fail("Those details don't match an account.", pw);
+      submitting = false;
+      AUTH.fail((err && err.message) || 'Sign in failed. Please try again.', email);
     }
-    var who = await NEST.getMe().catch(function () { return null; });
-    if (!who) {
-      go.disabled = false; go.textContent = 'Log in';
-      return AUTH.fail('Signed in, but this account has no NEST profile. Ask the HOD to check it.', email);
-    }
-    location.replace(NEST.mustChange(who) ? 'change-password.html' : NEST.homeFor(who.role));
   });
+
+  // Already signed in: go straight to where this person belongs (without blocking form setup).
+  NEST.getMe().then(function (me) {
+    if (me && !submitting) location.replace(NEST.mustChange(me) ? 'change-password.html' : NEST.homeFor(me.role));
+  }, function () {});
 })();
 </script>
 </body>

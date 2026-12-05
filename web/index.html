@@ -12,9 +12,14 @@
 <script src="js/api.js"></script>
 <script>
 // Nothing lives at the root: send people to their own home, or to sign in.
+var timer = setTimeout(function () { location.replace('login.html'); }, 4000);
 NEST.getMe().then(function (me) {
+  clearTimeout(timer);
   location.replace(!me ? 'login.html' : NEST.mustChange(me) ? 'change-password.html' : NEST.homeFor(me.role));
-}, function () { location.replace('login.html'); });
+}, function () {
+  clearTimeout(timer);
+  location.replace('login.html');
+});
 </script>
 </body>
 </html>
