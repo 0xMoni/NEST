@@ -136,3 +136,11 @@
 @media (max-width: 680px) {
   .qz-bar-row { grid-template-columns: 1fr; gap: 4px; }
 }
+
+/* Section tick boxes in the builder: one row per semester. */
+.qz-secpick { border: 1px solid var(--border-strong); border-radius: 12px; padding: 12px 16px 6px; margin: 0 0 18px; }
+.qz-secpick legend { font-family: var(--head); font-size: 11.5px; font-weight: 600; letter-spacing: .04em; color: var(--muted); padding: 0 6px; }
+.qz-secrow { display: flex; flex-wrap: wrap; gap: 8px 20px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.qz-secrow:last-of-type { border-bottom: 0; }
+.qz-semall { font-weight: 600; min-width: 110px; }
+.qz-secpick .hint { font-size: 13px; color: var(--muted); margin: 6px 0; }

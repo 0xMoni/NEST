@@ -93,6 +93,7 @@ already applied"* instead of running out of order. To see what a database has:
 | `20261205010000_quiz_live_host.sql` | Live quizzes: the teacher hosts from the projector, one question at a time, and reveals each answer |
 | `20261205020000_quiz_fixes.sql` | Quiz fixes: answers shown only once a quiz closes; the debrief (it names students below 40%) readable by staff only; the HOD sees quizzes but changes none; closing a quiz finalises open attempts; answer time measured by the server; a daily limit on weak-spot drills |
 | `20261205030000_closed_quiz_stays_closed.sql` | A closed quiz can't go live again (its answers may be out); Reuse & Remix runs it again as a new quiz |
+| `20261205040000_quiz_pick_sections.sql` | A teacher gives a quiz to one of their classes or ticks the sections that take it; no more one-click "whole department". Older quizzes keep their audience |
 
 **Run `20261118000000`, `20261118010000` and `20261119000000` before using the
 current pages**, in that order: the pages read the views the first two create

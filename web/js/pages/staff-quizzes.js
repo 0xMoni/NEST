@@ -57,7 +57,8 @@
       source_mode: 'ai',
       title: '',
       topic: '',
-      audience: state.assignments.length ? 'assign:' + state.assignments[0].id : '',
+      audience: state.assignments.length ? 'assign:' + state.assignments[0].id : 'secs',
+      section_ids: [],
       delivery_mode: 'self_paced',
       scoring_mode: 'accuracy_plus_speed',
       time_per_question_sec: 30,
@@ -79,15 +80,19 @@
   }
 
   function mapQuizToBuilder(q, qs, asRemix) {
-    var aud = q.assignment_id ? 'assign:' + q.assignment_id
-      : q.section_id ? 'sec:' + q.section_id
-      : q.semester ? 'sem:' + q.semester : '';
+    // Older quizzes made for a section, a semester or the department open as ticked sections.
+    var aud = q.assignment_id ? 'assign:' + q.assignment_id : 'secs';
+    var secIds = q.target_scope === 'sections' ? (q.quiz_sections || []).map(function (x) { return x.section_id; })
+      : q.section_id ? [q.section_id]
+      : q.semester ? state.sections.filter(function (s) { return s.semester === q.semester; }).map(function (s) { return s.id; })
+      : [];
     return {
       id: asRemix ? null : q.id,
       source_mode: asRemix ? 'ai' : (q.source_mode || 'manual'),
       title: asRemix ? (q.title + ' (Remix)') : q.title,
       topic: q.topic || '',
       audience: aud,
+      section_ids: secIds,
       delivery_mode: q.delivery_mode || 'self_paced',
       scoring_mode: q.scoring_mode || 'accuracy_plus_speed',
       time_per_question_sec: q.time_per_question_sec || '',
@@ -143,6 +148,10 @@
     return q.assignment_id && state.assignments.some(function (a) { return a.id === q.assignment_id; });
   }
 
+  function secCountText(n) {
+    return n ? n + ' section' + (n === 1 ? '' : 's') + ' ticked' : 'Nothing ticked yet: the quiz reaches nobody until you tick a section.';
+  }
+
   function scopeLabel(q) {
     if (q.assignment_id) {
       var a = state.assignments.find(function (x) { return x.id === q.assignment_id; });
@@ -154,6 +163,13 @@
       return s ? N.sectionLabel(s) : 'Section';
     }
     if (q.semester) return 'Semester ' + q.semester;
+    if (q.target_scope === 'sections') {
+      var names = (q.quiz_sections || []).map(function (x) {
+        return N.sectionLabel(state.sections.find(function (s) { return s.id === x.section_id; }));
+      }).filter(Boolean).sort();
+      if (!names.length) return 'No sections chosen';
+      return names.length > 3 ? names.slice(0, 3).join(', ') + ' +' + (names.length - 3) + ' more' : names.join(', ');
+    }
     return 'Whole department';
   }
 
@@ -229,7 +245,7 @@
     var res = await Promise.all([
       must(N.inTerm(sb.from('sections').select('id, dept, semester, name'), 'term_id', term).order('dept').order('semester').order('name')),
       must(faQuery),
-      sb.from('quizzes').select('id, title, source_mode, delivery_mode, topic, target_scope, assignment_id, section_id, semester, created_by, created_by_name, time_per_question_sec, total_time_sec, scoring_mode, question_pool_serve_count, shuffle_questions, shuffle_options, status, show_leaderboard, release_answers, strict_mode, starts_at, ends_at, created_at, quiz_questions(count), quiz_attempts(count)').order('created_at', { ascending: false }).limit(200),
+      sb.from('quizzes').select('id, title, source_mode, delivery_mode, topic, target_scope, assignment_id, section_id, semester, created_by, created_by_name, time_per_question_sec, total_time_sec, scoring_mode, question_pool_serve_count, shuffle_questions, shuffle_options, status, show_leaderboard, release_answers, strict_mode, starts_at, ends_at, created_at, quiz_sections(section_id), quiz_questions(count), quiz_attempts(count)').order('created_at', { ascending: false }).limit(200),
       sb.rpc('staff_quiz_retry_queue')
     ]);
 
@@ -390,24 +406,32 @@
 
   function renderBuilder() {
     var b = state.builder;
-    var audOpts = '<option value="">Whole department (every student)</option>' +
-      (state.assignments.length ? '<optgroup label="Classes / Lab Batches / Electives">' +
+    var audOpts =
+      (state.assignments.length ? '<optgroup label="My classes / lab batches / electives">' +
         state.assignments.map(function (a) {
           var val = 'assign:' + a.id;
           return '<option value="' + esc(val) + '"' + (b.audience === val ? ' selected' : '') + '>' +
             esc(a.subjects.name + ' · ' + N.classLabel(a.sections, a.group_name)) + '</option>';
         }).join('') + '</optgroup>' : '') +
-      (state.sections.length ? '<optgroup label="Sections">' +
-        state.sections.map(function (s) {
-          var val = 'sec:' + s.id;
-          return '<option value="' + esc(val) + '"' + (b.audience === val ? ' selected' : '') + '>' + esc(N.sectionLabel(s)) + '</option>';
-        }).join('') + '</optgroup>' : '') +
-      '<optgroup label="Semesters">' +
-        [1, 2, 3, 4, 5, 6, 7, 8].map(function (n) {
-          var val = 'sem:' + n;
-          return '<option value="' + val + '"' + (b.audience === val ? ' selected' : '') + '>Semester ' + n + '</option>';
-        }).join('') +
-      '</optgroup>';
+      '<option value="secs"' + (b.audience === 'secs' ? ' selected' : '') + '>Choose sections…</option>';
+
+    // Tick boxes, one row per semester, with a box for the whole semester.
+    var secPicker = '';
+    if (b.audience === 'secs') {
+      var bySem = {};
+      state.sections.forEach(function (s) { (bySem[s.semester] = bySem[s.semester] || []).push(s); });
+      var sems = Object.keys(bySem).map(Number).sort(function (x, y) { return x - y; });
+      secPicker = '<fieldset class="qz-secpick"><legend>Which sections take this quiz?</legend>' +
+        (sems.length ? sems.map(function (n) {
+          var list = bySem[n], all = list.every(function (s) { return b.section_ids.indexOf(s.id) >= 0; });
+          return '<div class="qz-secrow"><label class="check qz-semall"><input type="checkbox" data-semall="' + n + '"' + (all ? ' checked' : '') + '> Sem ' + n + ' (all)</label>' +
+            list.map(function (s) {
+              return '<label class="check"><input type="checkbox" data-secpick="' + esc(s.id) + '" data-sem="' + n + '"' +
+                (b.section_ids.indexOf(s.id) >= 0 ? ' checked' : '') + '> ' + esc(N.sectionLabel(s)) + '</label>';
+            }).join('') + '</div>';
+        }).join('') : '<p class="empty">No sections in the current term.</p>') +
+        '<p class="hint" id="secPickCount">' + secCountText(b.section_ids.length) + '</p></fieldset>';
+    }
 
     var aiPanel = b.source_mode === 'manual' ? '' :
       '<section class="card"><div class="card-head"><h2>' + (b.source_mode === 'ai' ? 'Generate questions from topic' : 'Generate questions from lecture notes / PDF / PPTX') + '</h2>' +
@@ -502,6 +526,7 @@
         '<label class="field">Opens at <span class="hint">optional</span><input id="qzStarts" type="datetime-local" value="' + esc(b.starts_at) + '"></label>' +
         '<label class="field">Closes at <span class="hint">optional</span><input id="qzEnds" type="datetime-local" value="' + esc(b.ends_at) + '"></label>' +
       '</div>' +
+      secPicker +
       '<div class="row" style="gap:18px">' +
         '<label class="check"><input type="checkbox" id="qzStrict"' + (b.strict_mode ? ' checked' : '') + '> Strict anti-cheat lockdown (tab switch / copy fails &amp; locks)</label>' +
         '<label class="check"><input type="checkbox" id="qzShufQ"' + (b.shuffle_questions ? ' checked' : '') + '> Shuffle questions</label>' +
@@ -828,6 +853,9 @@
     b.title = N.$('qzTitle').value.trim();
     b.topic = N.$('qzTopic').value.trim();
     b.audience = N.$('qzAudience').value;
+    if (app.querySelector('[data-secpick]')) {
+      b.section_ids = Array.prototype.map.call(app.querySelectorAll('[data-secpick]:checked'), function (c) { return c.getAttribute('data-secpick'); });
+    }
     b.delivery_mode = N.$('qzDelivery').value;
     b.scoring_mode = N.$('qzScoring').value;
     b.time_per_question_sec = N.$('qzPerQ').value ? Number(N.$('qzPerQ').value) : '';
@@ -886,6 +914,9 @@
     if (b.question_pool_serve_count && Number(b.question_pool_serve_count) > b.questions.length) {
       return N.say(msg, 'err', 'Pool serve count cannot exceed total questions (' + b.questions.length + ').');
     }
+    if (b.audience === 'secs' && !b.section_ids.length) {
+      return N.say(msg, 'err', 'Tick at least one section to give the quiz to.');
+    }
     if (b.starts_at && b.ends_at && new Date(b.ends_at) <= new Date(b.starts_at)) {
       return N.say(msg, 'err', 'Closes at must be later than Opens at.');
     }
@@ -903,9 +934,10 @@
       source_mode: b.source_mode,
       delivery_mode: b.delivery_mode,
       topic: b.topic || '',
+      target_scope: b.audience === 'secs' ? 'sections' : 'class',
       assignment_id: b.audience.indexOf('assign:') === 0 ? b.audience.slice(7) : null,
-      section_id: b.audience.indexOf('sec:') === 0 ? b.audience.slice(4) : null,
-      semester: b.audience.indexOf('sem:') === 0 ? Number(b.audience.slice(4)) : null,
+      section_id: null,
+      semester: null,
       time_per_question_sec: b.time_per_question_sec ? Number(b.time_per_question_sec) : null,
       total_time_sec: b.total_time_sec ? Number(b.total_time_sec) : null,
       question_pool_serve_count: b.question_pool_serve_count ? Number(b.question_pool_serve_count) : null,
@@ -929,6 +961,12 @@
         var ins = await sb.from('quizzes').insert(row).select('id').single();
         if (ins.error) return N.say(msg, 'err', ins.error.message);
         quizId = ins.data.id;
+      }
+
+      // Who takes it: the ticked sections (none when it's for one class).
+      if (b.audience === 'secs' || b.id) {
+        var secs = await sb.rpc('set_quiz_sections', { p_quiz_id: quizId, p_section_ids: b.audience === 'secs' ? b.section_ids : [] });
+        if (secs.error) return N.say(msg, 'err', secs.error.message);
       }
 
       if (!b.has_attempts) {
@@ -1017,6 +1055,24 @@
 
   app.addEventListener('change', async function (e) {
     var el = e.target;
+    if (el.id === 'qzAudience') {
+      syncBuilderMetaFromDOM();
+      render();
+      return;
+    }
+    if (el.hasAttribute('data-semall')) {
+      Array.prototype.forEach.call(app.querySelectorAll('[data-secpick][data-sem="' + el.getAttribute('data-semall') + '"]'), function (c) { c.checked = el.checked; });
+    }
+    if (el.hasAttribute('data-secpick')) {
+      var sem = el.getAttribute('data-sem'), boxes = app.querySelectorAll('[data-secpick][data-sem="' + sem + '"]');
+      var semAll = app.querySelector('[data-semall="' + sem + '"]');
+      if (semAll) semAll.checked = Array.prototype.every.call(boxes, function (c) { return c.checked; });
+    }
+    if (el.hasAttribute('data-semall') || el.hasAttribute('data-secpick')) {
+      var n = app.querySelectorAll('[data-secpick]:checked').length;
+      if (N.$('secPickCount')) N.$('secPickCount').textContent = secCountText(n);
+      return;
+    }
     if (el.id === 'notesFile' && el.files && el.files[0]) {
       await handleNotesFile(el.files[0]);
       el.value = '';
@@ -1127,7 +1183,7 @@
     if ((b = e.target.closest('[data-edit]'))) {
       var qid = b.getAttribute('data-edit');
       var res = await Promise.all([
-        must(sb.from('quizzes').select('*, quiz_attempts(count)').eq('id', qid).single()),
+        must(sb.from('quizzes').select('*, quiz_sections(section_id), quiz_attempts(count)').eq('id', qid).single()),
         must(sb.from('quiz_questions').select('*').eq('quiz_id', qid).order('position'))
       ]);
       state.builder = mapQuizToBuilder(res[0].data, res[1].data, false);
@@ -1139,7 +1195,7 @@
       var rqid = b.getAttribute('data-remix');
       await N.busy(b, 'Remixing…', async function () {
         var res = await Promise.all([
-          must(sb.from('quizzes').select('*').eq('id', rqid).single()),
+          must(sb.from('quizzes').select('*, quiz_sections(section_id)').eq('id', rqid).single()),
           must(sb.from('quiz_questions').select('*').eq('quiz_id', rqid).order('position'))
         ]);
         var origQ = res[0].data, origQs = res[1].data || [];
