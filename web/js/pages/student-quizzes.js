@@ -296,12 +296,13 @@
     state.runner = null;
     app.innerHTML = '<div class="qz-runner"><div class="qz-lock-box"><h2>Quiz stopped — rule violation detected</h2><p>Locking attempt…</p></div></div>';
 
-    try {
-      await sb.rpc('report_quiz_violation', { p_attempt_id: attId, p_violation_type: reason });
-    } catch (e) {
-      setTimeout(function () {
-        sb.rpc('report_quiz_violation', { p_attempt_id: attId, p_violation_type: reason }).catch(function () {});
-      }, 1500);
+    // supabase-js returns network failures as { error } rather than throwing,
+    // so check both, and keep trying until the lock is recorded.
+    for (var tries = 0; tries < 5; tries++) {
+      var vr = null;
+      try { vr = await sb.rpc('report_quiz_violation', { p_attempt_id: attId, p_violation_type: reason }); } catch (e) { vr = { error: e }; }
+      if (!vr.error) break;
+      await new Promise(function (r) { setTimeout(r, 1500 * (tries + 1)); });
     }
 
     await loadList();
@@ -940,7 +941,7 @@
     }
 
     var reviewCard = !rev.released
-      ? '<section class="card"><div class="card-head"><h2>Question review</h2></div><p class="empty">Your teacher has not released individual answer keys yet.</p></section>'
+      ? '<section class="card"><div class="card-head"><h2>Question review</h2></div><p class="empty">' + (rev.reason === 'quiz_open' ? 'The answers are shown once the quiz closes, so nobody can pass them on while others are still taking it.' : 'Your teacher has not released individual answer keys yet.') + '</p></section>'
       : '<section class="card"><div class="card-head"><h2>Question-by-question review</h2><span class="aside">Distractor-specific explanations</span></div>' +
           rev.items.map(function (it) {
             var qd = QUAD_LABEL[it.quadrant] || QUAD_LABEL.needs_review;

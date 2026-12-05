@@ -1,8 +1,9 @@
-// generate-quiz-debrief: 60-Second Next-Class Debrief Card for teachers/admin/HOD.
+// generate-quiz-debrief: 60-Second Next-Class Debrief Card for teachers and the office admin.
 //
 // Aggregates exact submitted quiz_answers + confidence levels + students < 40%
 // server-side, asks the AI model for teaching diagnosis & re-teach tip, and
-// caches the result on quizzes.ai_debrief_json.
+// caches the result in quiz_debriefs, which only staff can read (it names
+// the students below 40%, so it can't live on quizzes, which students read).
 
 import { callAIJSON, json, requireAuth, selectAll } from '../_shared/edge.ts';
 import {
@@ -11,7 +12,8 @@ import {
   normalizeDebrief
 } from '../_shared/quiz.mjs';
 
-const STAFF_ROLES = new Set(['faculty', 'admin', 'hod']);
+// The HOD reads a debrief but doesn't generate one: the HOD changes nothing.
+const STAFF_ROLES = new Set(['faculty', 'admin']);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type AttemptRow = {
@@ -39,7 +41,7 @@ Deno.serve(async (req) => {
   if (ctx instanceof Response) return ctx;
 
   if (!STAFF_ROLES.has(ctx.profile.role)) {
-    return json({ error: 'Only faculty, admin, or HOD can generate a class debrief.' }, 403);
+    return json({ error: 'Only the teacher or the office admin can generate a class debrief.' }, 403);
   }
 
   let body: { quiz_id?: string; force?: boolean };
@@ -62,15 +64,16 @@ Deno.serve(async (req) => {
 
   const { data: quiz, error: qErr } = await ctx.admin
     .from('quizzes')
-    .select('id, title, topic, status, ai_debrief_json')
+    .select('id, title, topic, status')
     .eq('id', quizId)
     .maybeSingle();
 
   if (qErr) return json({ error: qErr.message }, 500);
   if (!quiz) return json({ error: 'Quiz not found.' }, 404);
 
-  if (quiz.ai_debrief_json && !body.force) {
-    return json({ debrief: quiz.ai_debrief_json, cached: true });
+  const { data: saved } = await ctx.admin.from('quiz_debriefs').select('debrief').eq('quiz_id', quizId).maybeSingle();
+  if (saved && !body.force) {
+    return json({ debrief: saved.debrief, cached: true });
   }
 
   let questions, attempts: AttemptRow[], answers: AnswerRow[];
@@ -127,9 +130,8 @@ Deno.serve(async (req) => {
     const debrief = normalizeDebrief(raw, stats);
 
     const { error: saveErr } = await ctx.admin
-      .from('quizzes')
-      .update({ ai_debrief_json: debrief })
-      .eq('id', quizId);
+      .from('quiz_debriefs')
+      .upsert({ quiz_id: quizId, debrief, generated_by: ctx.user.id, generated_at: new Date().toISOString() });
 
     if (saveErr) return json({ error: saveErr.message }, 500);
     return json({ debrief, cached: false });

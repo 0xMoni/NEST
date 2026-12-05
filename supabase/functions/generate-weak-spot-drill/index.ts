@@ -31,6 +31,11 @@ Deno.serve(async (req) => {
 
   const count = Math.max(3, Math.min(5, Math.round(Number(body.count) || 4)));
 
+  // Each call spends AI credit: students only, and a few per day (claim_quiz_drill, below).
+  if (ctx.profile.role !== 'student') {
+    return json({ error: 'Weak-spot drills are for students.' }, 403);
+  }
+
   // Caller-scoped queries verify quiz visibility and enforce "submitted first".
   const [{ data: quiz, error: qErr }, { data: weakAreas, error: wErr }] = await Promise.all([
     ctx.asCaller.from('quizzes').select('id, title, topic').eq('id', quizId).maybeSingle(),
@@ -40,6 +45,11 @@ Deno.serve(async (req) => {
   if (qErr) return json({ error: qErr.message }, 500);
   if (!quiz) return json({ error: 'Quiz not found.' }, 404);
   if (wErr) return json({ error: wErr.message }, /Complete and submit/i.test(wErr.message) ? 403 : 400);
+
+  const { error: limitErr } = await ctx.asCaller.rpc('claim_quiz_drill', { p_quiz_id: quizId });
+  if (limitErr) {
+    return json({ error: limitErr.message }, /limit/i.test(limitErr.message) ? 429 : 400);
+  }
 
   const weakTopics = pickWeakTopics(weakAreas || [], quiz.topic || quiz.title);
 

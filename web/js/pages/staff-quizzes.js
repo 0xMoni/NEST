@@ -7,6 +7,8 @@
   'use strict';
   var N = NEST, sb = N.sb, esc = N.esc, must = N.must;
   var me = await N.requireRole(['faculty', 'admin', 'hod']);
+  // The HOD sees every quiz and its results, and changes nothing.
+  var hod = me.role === 'hod';
   var term = await N.currentTerm();
   var app = N.shell(me, {
     active: 'quizzes',
@@ -23,7 +25,7 @@
   };
 
   var state = {
-    tab: N.param('tab') || 'list',        // 'list' | 'builder' | 'retries' | 'detail' | 'live_host'
+    tab: (hod && N.param('tab') === 'builder') ? 'list' : (N.param('tab') || 'list'),        // 'list' | 'builder' | 'retries' | 'detail' | 'live_host'
     retryFilter: 'pending',
     sections: [],
     assignments: [],
@@ -136,8 +138,8 @@
   }
 
   function canManage(q) {
-    if (!q) return false;
-    if (q.created_by === me.id || me.role === 'admin' || me.role === 'hod') return true;
+    if (!q || hod) return false;
+    if (q.created_by === me.id || me.role === 'admin') return true;
     return q.assignment_id && state.assignments.some(function (a) { return a.id === q.assignment_id; });
   }
 
@@ -227,7 +229,7 @@
     var res = await Promise.all([
       must(N.inTerm(sb.from('sections').select('id, dept, semester, name'), 'term_id', term).order('dept').order('semester').order('name')),
       must(faQuery),
-      sb.from('quizzes').select('id, title, source_mode, delivery_mode, topic, target_scope, assignment_id, section_id, semester, created_by, created_by_name, time_per_question_sec, total_time_sec, scoring_mode, question_pool_serve_count, shuffle_questions, shuffle_options, status, show_leaderboard, release_answers, strict_mode, ai_debrief_json, starts_at, ends_at, created_at, quiz_questions(count), quiz_attempts(count)').order('created_at', { ascending: false }).limit(200),
+      sb.from('quizzes').select('id, title, source_mode, delivery_mode, topic, target_scope, assignment_id, section_id, semester, created_by, created_by_name, time_per_question_sec, total_time_sec, scoring_mode, question_pool_serve_count, shuffle_questions, shuffle_options, status, show_leaderboard, release_answers, strict_mode, starts_at, ends_at, created_at, quiz_questions(count), quiz_attempts(count)').order('created_at', { ascending: false }).limit(200),
       sb.rpc('staff_quiz_retry_queue')
     ]);
 
@@ -305,9 +307,11 @@
       must(sb.from('quizzes').select('*').eq('id', quizId).single()),
       must(sb.rpc('quiz_leaderboard', { p_quiz_id: quizId })),
       must(sb.rpc('quiz_question_analytics', { p_quiz_id: quizId })),
-      must(sb.rpc('staff_quiz_retry_queue'))
+      must(sb.rpc('staff_quiz_retry_queue')),
+      must(sb.from('quiz_debriefs').select('debrief').eq('quiz_id', quizId).maybeSingle())
     ]);
     quiz = res[0].data;
+    quiz.debrief = res[4].data ? res[4].data.debrief : null;
     state.detail = {
       quiz: quiz,
       leaderboard: res[1].data || [],
@@ -325,7 +329,7 @@
       ['list', 'All quizzes', state.quizzes.length, false],
       ['builder', state.builder && state.builder.id ? 'Edit quiz' : 'Create quiz', null, false],
       ['retries', 'Retry requests', pendingCount, pendingCount > 0]
-    ];
+    ].filter(function (it) { return !(hod && it[0] === 'builder'); });
     return '<div class="qz-tabs" role="tablist">' +
       items.map(function (it) {
         var active = state.tab === it[0] || (state.tab === 'detail' && it[0] === 'list');
@@ -362,24 +366,25 @@
             '<td>' + esc(scopeLabel(q)) + '</td>' +
             '<td><span class="pill muted">' + esc(q.source_mode === 'notes_upload' ? 'Notes AI' : q.source_mode === 'ai' ? 'AI' : 'Manual') + '</span> ' +
               '<span class="dim">' + (q.delivery_mode === 'live' ? 'Live' : 'Self-paced') + '</span></td>' +
-            '<td class="n">' + qn + (q.question_pool_serve_count ? ' <span class="dim">(serve ' + q.question_pool_serve_count + ')</span>' : '') + '</td>' +
+            // Another teacher's questions stay theirs until the quiz closes.
+            '<td class="n">' + (!mgr && !hod && q.status !== 'closed' ? '<span class="dim">—</span>' : qn) + (q.question_pool_serve_count ? ' <span class="dim">(serve ' + q.question_pool_serve_count + ')</span>' : '') + '</td>' +
             '<td class="n">' + an + '</td>' +
             '<td><span class="pill ' + stCls + '">' + esc(q.status) + '</span></td>' +
             '<td class="actions">' +
-              (mgr ? '<button type="button" class="btn sm" data-open="' + esc(q.id) + '">Analytics</button> ' : '') +
+              (mgr || hod ? '<button type="button" class="btn sm" data-open="' + esc(q.id) + '">Analytics</button> ' : '') +
               (mgr && q.delivery_mode === 'live' && qn > 0 ? '<button type="button" class="btn sm primary" data-livehost="' + esc(q.id) + '">Host live</button> ' : '') +
               (mgr && q.status === 'draft' ? '<button type="button" class="btn sm" data-edit="' + esc(q.id) + '">Edit</button> ' : '') +
               (mgr && q.status === 'draft' && qn > 0 ? '<button type="button" class="btn sm primary" data-status="' + esc(q.id) + ':live">Go live</button> ' : '') +
               (mgr && q.status === 'live' ? '<button type="button" class="btn sm" data-status="' + esc(q.id) + ':closed">Close</button> ' : '') +
-              (qn > 0 ? '<button type="button" class="btn sm" data-remix="' + esc(q.id) + '">Reuse &amp; Remix</button> ' : '') +
+              (qn > 0 && !hod ? '<button type="button" class="btn sm" data-remix="' + esc(q.id) + '">Reuse &amp; Remix</button> ' : '') +
               (mgr ? '<button type="button" class="btn sm danger" data-delquiz="' + esc(q.id) + '">Delete</button>' : '') +
             '</td>' +
           '</tr>';
         }).join('') + '</tbody></table></div>';
 
     return stats +
-      '<section class="card"><div class="card-head"><h2>Your quizzes</h2>' +
-      '<button type="button" class="btn sm primary" data-newquiz="1">+ New quiz</button></div>' +
+      '<section class="card"><div class="card-head"><h2>' + (hod ? 'Quizzes' : 'Your quizzes') + '</h2>' +
+      (hod ? '' : '<button type="button" class="btn sm primary" data-newquiz="1">+ New quiz</button>') + '</div>' +
       rowsHtml + '</section>';
   }
 
@@ -535,11 +540,11 @@
                 (r.violated_at ? ' at ' + esc(N.fmtDateTime(r.violated_at)) : '') +
                 ' · answered ' + r.answered_count + '/' + r.total_served + '</div>' +
               '<p style="margin:8px 0 0">“' + esc(r.reason) + '”</p>' +
-              (r.status === 'pending'
+              (r.status === 'pending' && !hod
                 ? '<input type="text" data-rnote="' + esc(r.request_id) + '" maxlength="300" placeholder="Optional note for student" style="margin-top:8px;width:100%;max-width:460px">'
                 : (r.review_note ? '<div class="meta-line">Note: ' + esc(r.review_note) + '</div>' : '')) +
             '</div>' +
-            (r.status === 'pending'
+            (r.status === 'pending' && !hod
               ? '<div class="row">' +
                   '<button type="button" class="btn sm primary" data-rdecide="approved:' + esc(r.request_id) + '">Approve retry</button>' +
                   '<button type="button" class="btn sm danger" data-rdecide="rejected:' + esc(r.request_id) + '">Reject</button>' +
@@ -556,8 +561,10 @@
   }
 
   function renderDebriefCard(quiz) {
-    var d = quiz.ai_debrief_json;
-    var body = !d
+    var d = quiz.debrief;
+    var body = !d && hod
+      ? '<p class="empty">No debrief has been generated for this quiz yet.</p>'
+      : !d
       ? '<p class="empty">Click <b>Generate Next-Class Debrief</b> to get the #1 misconception, most-picked wrong trap, and list of students scoring below 40%.</p>'
       : '<p>' + esc(d.overall_summary) + '</p>' +
         '<div class="qz-debrief-grid">' +
@@ -590,8 +597,8 @@
 
     return '<section class="card qz-debrief"><div class="card-head">' +
       '<div><h2>60-Second Next-Class Debrief Card</h2><span class="aside">High-confidence traps + students needing follow-up</span></div>' +
-      '<button type="button" class="btn sm primary" id="genDebriefBtn" data-force="' + (d ? '1' : '') + '">' +
-        (d ? 'Regenerate Debrief' : 'Generate Next-Class Debrief') + '</button></div>' +
+      (hod ? '' : '<button type="button" class="btn sm primary" id="genDebriefBtn" data-force="' + (d ? '1' : '') + '">' +
+        (d ? 'Regenerate Debrief' : 'Generate Next-Class Debrief') + '</button>') + '</div>' +
       body + '<p class="msg" id="debriefMsg" role="status"></p></section>';
   }
 
@@ -648,7 +655,7 @@
         (mgr && q.delivery_mode === 'live' && qs.length ? '<button type="button" class="btn sm primary" data-livehost="' + esc(q.id) + '">Live Host Presenter</button>' : '') +
         (mgr && q.status !== 'live' ? '<button type="button" class="btn sm primary" data-status="' + esc(q.id) + ':live">Go live</button>' : '') +
         (mgr && q.status === 'live' ? '<button type="button" class="btn sm" data-status="' + esc(q.id) + ':closed">Close quiz</button>' : '') +
-        (qs.length ? '<button type="button" class="btn sm" data-remix="' + esc(q.id) + '">Reuse &amp; Remix</button>' : '') +
+        (qs.length && !hod ? '<button type="button" class="btn sm" data-remix="' + esc(q.id) + '">Reuse &amp; Remix</button>' : '') +
       '</div></div>' +
       '<div id="qzExport" class="row"></div>' +
     '</section>';
@@ -925,8 +932,6 @@
       }
 
       if (!b.has_attempts) {
-        var delQ = await sb.from('quiz_questions').delete().eq('quiz_id', quizId);
-        if (delQ.error) return N.say(msg, 'err', delQ.error.message);
         var qRows = b.questions.map(function (q, idx) {
           return {
             quiz_id: quizId,
@@ -940,7 +945,8 @@
             points: Math.max(1, Number(q.points) || 100)
           };
         });
-        var insQ = await sb.from('quiz_questions').insert(qRows);
+        // One call, one transaction: the old questions go only if the new ones are saved.
+        var insQ = await sb.rpc('save_quiz_questions', { p_quiz_id: quizId, p_questions: qRows });
         if (insQ.error) return N.say(msg, 'err', insQ.error.message);
       }
 
@@ -1121,7 +1127,7 @@
     if ((b = e.target.closest('[data-edit]'))) {
       var qid = b.getAttribute('data-edit');
       var res = await Promise.all([
-        must(sb.from('quizzes').select('*').eq('id', qid).single()),
+        must(sb.from('quizzes').select('*, quiz_attempts(count)').eq('id', qid).single()),
         must(sb.from('quiz_questions').select('*').eq('quiz_id', qid).order('position'))
       ]);
       state.builder = mapQuizToBuilder(res[0].data, res[1].data, false);

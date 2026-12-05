@@ -58,7 +58,7 @@
       '<div class="row">' +
         (quizPending ? '<a class="btn sm" href="quizzes.html?tab=retries"><span class="pill risk" style="margin-right:4px">' + quizPending + '</span> Retry requests</a>' : '') +
         '<a class="btn sm" href="quizzes.html">Open quizzes</a>' +
-        '<a class="btn sm primary" href="quizzes.html?tab=builder">+ New quiz</a>' +
+        (hod ? '' : '<a class="btn sm primary" href="quizzes.html?tab=builder">+ New quiz</a>') +
       '</div></div>' +
       (quizRows === null
         ? '<p class="dim" style="margin:0">Open <a class="link" href="quizzes.html">Quizzes</a> to create manual or AI quizzes, monitor leaderboards, and review retry permissions.</p>'

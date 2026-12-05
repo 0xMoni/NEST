@@ -89,6 +89,9 @@ already applied"* instead of running out of order. To see what a database has:
 | `20261127000000_certificate_checks.sql` | Room for the automatic certificate check's findings (`auto_check`, `file_sha256`); only the `check-certificate` Edge Function can write them. Deploy the function too — see below |
 | `20261203000000_class_groups.sql` | Lab batches and electives: a class can be for one group of a section (`faculty_assignments.group_name`, members in `class_group_students`); two groups can share a period; class lists, attendance, marks, a student's timetable and the exports follow the group. Load a timetable with `scripts/import-timetable.py` |
 | `20261204000000_office_admin_and_hod.sql` | An office admin and a view-only HOD: `admin` (the office) sets up accounts, sections, subjects, teachers, batches and the timetable; the new `hod` role sees everything an admin sees and changes none of the setup, posts and moderates news, and can remove a certificate. Move the HOD's account to `hod` after running it |
+| `20261205000000_ai_quiz_engine.sql` | Quizzes: manual or AI-made, for a class, section, semester or the department; anti-cheat lock with a retry the teacher approves; leaderboard, per-question analytics, a student's weak areas. Students never see the answer key while a quiz is open |
+| `20261205010000_quiz_live_host.sql` | Live quizzes: the teacher hosts from the projector, one question at a time, and reveals each answer |
+| `20261205020000_quiz_fixes.sql` | Quiz fixes: answers shown only once a quiz closes; the debrief (it names students below 40%) readable by staff only; the HOD sees quizzes but changes none; closing a quiz finalises open attempts; answer time measured by the server; a daily limit on weak-spot drills |
 
 **Run `20261118000000`, `20261118010000` and `20261119000000` before using the
 current pages**, in that order: the pages read the views the first two create
@@ -158,6 +161,22 @@ and keys.
 
 Photos and scans have no text to read, so they come out as "couldn't tell" and
 the mentor looks at them. The checks themselves: `node --test supabase/functions/check-certificate/`.
+
+### The quiz AI (Edge Functions)
+
+Three functions write questions, the teacher's debrief after a quiz, and a
+student's weak-spot drill. Run the three `20261205…` migrations first, then:
+
+```
+npx supabase secrets set GROQ_API_KEY=... --project-ref <your-project-ref>   # or GEMINI_API_KEY
+for f in generate-quiz-questions generate-quiz-debrief generate-weak-spot-drill; do
+  npx supabase functions deploy $f --no-verify-jwt --project-ref <your-project-ref>
+done
+```
+
+Type the key into Terminal yourself; it never goes in a file in the repo. Without
+it, quizzes still work: only the AI buttons say the AI isn't set up. The checks:
+`npm run test:quiz`.
 
 ## 5. Put people in it
 

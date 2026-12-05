@@ -1,4 +1,4 @@
-// generate-quiz-questions: AI question generator for faculty, HOD, and office admin.
+// generate-quiz-questions: AI question generator for faculty and the office admin.
 //
 // Supports three modes:
 //   - topic: generate MCQs from a topic & optional subtopics
@@ -14,14 +14,15 @@ import {
   validateGeneratePayload
 } from '../_shared/quiz.mjs';
 
-const STAFF_ROLES = new Set(['faculty', 'admin', 'hod']);
+// The HOD sees quizzes but doesn't make them.
+const STAFF_ROLES = new Set(['faculty', 'admin']);
 
 Deno.serve(async (req) => {
   const ctx = await requireAuth(req);
   if (ctx instanceof Response) return ctx;
 
   if (!STAFF_ROLES.has(ctx.profile.role)) {
-    return json({ error: 'Only faculty, admin, or HOD can generate quiz questions.' }, 403);
+    return json({ error: 'Only a teacher or the office admin can generate quiz questions.' }, 403);
   }
 
   let body: Record<string, unknown>;
