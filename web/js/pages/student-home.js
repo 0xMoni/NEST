@@ -19,10 +19,15 @@
     must(sb.from('v_my_mentor').select('full_name, designation, cabin, office_hours').maybeSingle()),
     must(sb.from('mentor_alerts').select('id, kind, urgent, title, due_text').eq('student_id', me.id).is('acknowledged_at', null)
       .order('urgent', { ascending: false }).order('created_at', { ascending: false })),
-    must(sb.from('v_student_scorecard').select('subject_code').eq('student_id', me.id))
+    must(sb.from('v_student_scorecard').select('subject_code').eq('student_id', me.id)),
+    sb.rpc('student_quiz_list').then(function (r) { return r.error ? [] : (r.data || []); }, function () { return []; })
   ]);
 
-  var rows = res[0].data || [], slots = res[1].data || [], alerts = res[3].data || [], marks = res[4].data || [];
+  var rows = res[0].data || [], slots = res[1].data || [], alerts = res[3].data || [], marks = res[4].data || [], allQuizzes = res[5] || [];
+  var liveQuizzes = allQuizzes.filter(function (q) {
+    return q.status === 'live' && (!q.attempt_status || q.attempt_status === 'in_progress' || q.attempt_status === 'locked_violation');
+  });
+  var submittedQuizzes = allQuizzes.filter(function (q) { return q.attempt_status === 'submitted'; });
   var mentorRow = res[2].data || null;
   var mentor = mentorRow ? mentorRow.full_name : null;
 
@@ -108,7 +113,21 @@
             '<span class="dim">' + (a.kind === 'meet' ? 'Meeting' : 'To do') + (a.due_text ? ' · ' + esc(a.due_text) : '') + '</span></div></li>';
         }).join('') + '</ul>' +
         (alerts.length > 3 ? '<p class="note">and ' + (alerts.length - 3) + ' more.</p>' : '') +
-      '</section>' : '');
+      '</section>' : '') +
+
+    (liveQuizzes.length ?
+      '<section class="card"><div class="card-head"><h2>Live quizzes</h2><a class="btn sm" href="' + esc(N.url('student/quizzes.html')) + '">All quizzes</a></div>' +
+        '<ul class="list">' + liveQuizzes.slice(0, 3).map(function (q) {
+          var lbl = q.attempt_status === 'in_progress' ? 'Resume' : q.attempt_status === 'locked_violation' ? (q.retry_status === 'approved' ? 'Start retry' : 'Locked') : 'Attend';
+          return '<li><div class="list-row"><span><span class="title-line">' + esc(q.title) + '</span> <span class="dim">' + esc(q.topic || 'General') + ' · ' + q.question_count + ' Qs</span></span>' +
+            '<a class="btn sm primary" href="' + esc(N.url('student/quizzes.html?quiz=' + encodeURIComponent(q.quiz_id))) + '">' + lbl + '</a></div></li>';
+        }).join('') + '</ul></section>'
+      : submittedQuizzes.length ?
+      '<section class="card"><div class="card-head"><h2>Recent quizzes</h2><a class="btn sm" href="' + esc(N.url('student/quizzes.html')) + '">All quizzes</a></div>' +
+        '<ul class="list">' + submittedQuizzes.slice(0, 3).map(function (q) {
+          return '<li><div class="list-row"><span><span class="title-line">' + esc(q.title) + '</span> <span class="dim">Score ' + Number(q.score) + '/' + Number(q.max_score) + ' · ' + esc(q.topic || 'General') + '</span></span>' +
+            '<a class="btn sm" href="' + esc(N.url('student/quizzes.html?quiz=' + encodeURIComponent(q.quiz_id))) + '">Scorecard</a></div></li>';
+        }).join('') + '</ul></section>' : '');
   // Floating mentor pill: tap to open a small card, minimise it again. Remembered on this device.
   if (mentorRow) {
     var KEY = 'nest.mentorOpen', open = false;

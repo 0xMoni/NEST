@@ -391,6 +391,16 @@ deno_version = 2
 [functions.check-certificate]
 verify_jwt = false
 
+# AI Quiz Edge Functions validate the caller's Bearer JWT inside requireAuth().
+[functions.generate-quiz-questions]
+verify_jwt = false
+
+[functions.generate-quiz-debrief]
+verify_jwt = false
+
+[functions.generate-weak-spot-drill]
+verify_jwt = false
+
 [analytics]
 enabled = true
 port = 54327
