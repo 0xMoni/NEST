@@ -163,6 +163,54 @@
     return { X: X, wb: wb, name: fileName(['Attendance', sum.section.label, N.localISO()]), note: sum.students.length + ' students, ' + sum.classes.length + ' subjects' };
   }
 
+  /** Quiz analytics workbook: Leaderboard + Question-level distractor breakdown. */
+  async function quizWorkbook(quizId) {
+    var res = await Promise.all([
+      xlsx(),
+      N.must(N.sb.from('quizzes').select('title, topic, target_scope, scoring_mode, created_at').eq('id', quizId).single()),
+      rpc('quiz_leaderboard', { p_quiz_id: quizId }),
+      rpc('quiz_question_analytics', { p_quiz_id: quizId })
+    ]);
+    var X = res[0], quiz = res[1].data, board = res[2] || [], qs = res[3] || [], wb = X.utils.book_new();
+
+    var lbRows = [
+      [quiz.title + (quiz.topic ? ' · ' + quiz.topic : '')],
+      ['Scope: ' + quiz.target_scope + '   ·   Scoring: ' + quiz.scoring_mode + '   ·   exported ' + dmy(N.localISO())],
+      [],
+      ['Rank', 'USN', 'Name', 'Status', 'Score', 'Max Score', 'Accuracy %', 'Correct', 'Answered', 'Total Served', 'Time (s)', 'Attempt #']
+    ];
+    board.forEach(function (r) {
+      lbRows.push([r.rank, r.usn || '', r.full_name, r.status, Number(r.score), Number(r.max_score), Number(r.accuracy_pct), r.correct_count, r.answered_count, r.total_served, r.duration_sec, r.attempt_no]);
+    });
+    if (!board.length) lbRows.push(['No attempts yet.']);
+    X.utils.book_append_sheet(wb, sheet(X, lbRows, 3, [7, 14, 26, 16, 10, 11, 12, 9, 10, 12, 10, 10]), 'Leaderboard');
+
+    var qaRows = [
+      [quiz.title + ' — Question Analytics'],
+      ['High-confidence wrong counts indicate options where students answered "100% Sure" and missed.'],
+      [],
+      ['#', 'Topic Tag', 'Prompt', 'Correct Option', 'Responses', 'Correct', 'Accuracy %', 'Pick A', 'Pick B', 'Pick C', 'Pick D', 'Sure-Wrong (A/B/C/D)', 'Avg Time (s)']
+    ];
+    qs.forEach(function (q) {
+      var opts = q.options || [], counts = q.option_counts || [0, 0, 0, 0], sw = q.sure_wrong_counts || [0, 0, 0, 0];
+      qaRows.push([
+        q.position, q.topic_tag, q.prompt,
+        String.fromCharCode(65 + Number(q.correct_index)) + ': ' + (opts[q.correct_index] || ''),
+        q.total_responses, q.correct_responses, Number(q.accuracy_pct),
+        counts[0] || 0, counts[1] || 0, counts[2] || 0, counts[3] || 0,
+        sw.join(' / '), Math.round((q.avg_time_ms || 0) / 100) / 10
+      ]);
+    });
+    if (!qs.length) qaRows.push(['No questions yet.']);
+    X.utils.book_append_sheet(wb, sheet(X, qaRows, 3, [5, 18, 42, 26, 10, 9, 11, 8, 8, 8, 8, 18, 12]), 'Questions');
+
+    return {
+      X: X, wb: wb,
+      name: fileName(['Quiz', quiz.title, N.localISO()]),
+      note: board.length + ' students, ' + qs.length + ' questions'
+    };
+  }
+
   // ---------------------------------------------------------------- download
 
   function download(buf, name) {
@@ -252,5 +300,5 @@
     });
   }
 
-  N.exportXlsx = { buttons: buttons, classWorkbook: classWorkbook, sectionWorkbook: sectionWorkbook };
+  N.exportXlsx = { buttons: buttons, classWorkbook: classWorkbook, sectionWorkbook: sectionWorkbook, quizWorkbook: quizWorkbook };
 })();

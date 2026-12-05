@@ -235,6 +235,7 @@
     layers: '<path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/>',
     list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
     news: '<path d="M4 4h13a2 2 0 0 1 2 2v13a1 1 0 0 0 2 0V8"/><path d="M4 4v15a2 2 0 0 0 2 2h15"/><path d="M8 8h7M8 12h7M8 16h4"/>',
+    quiz: '<circle cx="12" cy="12" r="9"/><path d="M9.2 9.2a3 3 0 0 1 5.6 1c0 2-2.8 2.4-2.8 4"/><circle cx="12" cy="17.2" r=".7" fill="currentColor"/>',
     out: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>'
   };
   function icon(name) {
@@ -247,6 +248,7 @@
       ['attendance', 'student/attendance.html', 'Attendance', 'check'],
       ['scorecard', 'student/scorecard.html', 'Scorecard', 'chart'],
       ['timetable', 'student/timetable.html', 'Timetable', 'calendar'],
+      ['quizzes', 'student/quizzes.html', 'Quizzes', 'quiz', 'studentQuizBadge'],
       ['mentor', 'student/mentor.html', 'Mentor', 'users', 'mentorBadge'],
       ['news', 'student/news.html', 'News & events', 'news'],
       ['certifications', 'student/certifications.html', 'Certifications', 'layers'],
@@ -257,6 +259,7 @@
       ['attendance', 'faculty/attendance.html', 'Attendance', 'check'],
       ['report', 'faculty/report.html', 'Class report', 'list'],
       ['marks', 'faculty/marks.html', 'Marks', 'pen'],
+      ['quizzes', 'faculty/quizzes.html', 'Quizzes', 'quiz', 'quizRetryBadge'],
       ['mentees', 'faculty/mentees.html', 'Mentees', 'users', 'menteeBadge'],
       ['news', 'faculty/news.html', 'News & events', 'news']
     ],
@@ -265,6 +268,7 @@
       ['people', 'admin/people.html', 'People', 'users'],
       ['structure', 'admin/structure.html', 'Structure', 'layers'],
       ['timetable', 'admin/timetable.html', 'Timetable', 'calendar'],
+      ['quizzes', 'admin/quizzes.html', 'Quizzes', 'quiz', 'quizRetryBadge'],
       ['news', 'admin/news.html', 'News & events', 'news']
     ],
     hod: [
@@ -272,6 +276,7 @@
       ['people', 'admin/people.html', 'People', 'users'],
       ['structure', 'admin/structure.html', 'Structure', 'layers'],
       ['timetable', 'admin/timetable.html', 'Timetable', 'calendar'],
+      ['quizzes', 'admin/quizzes.html', 'Quizzes', 'quiz', 'quizRetryBadge'],
       ['news', 'admin/news.html', 'News & events', 'news']
     ]
   };
@@ -341,23 +346,41 @@
     if (sub != null) $('pageSub').textContent = sub;
   }
 
-  // Counts in the menu: open mentor alerts for a student, waiting edit
-  // requests for a mentor. Row-level security scopes both to the person.
+  // Counts in the menu: open mentor alerts + pending quizzes for a student,
+  // waiting edit requests + quiz retry requests for staff. RLS scopes each.
   async function badges(me) {
+    function showBadge(el, n) {
+      if (el && n) { el.textContent = n; el.hidden = false; el.setAttribute('aria-label', n + ' waiting'); }
+    }
     try {
-      var r, el;
       if (me.role === 'student') {
-        r = await sb.from('mentor_alerts').select('id', { count: 'exact', head: true }).eq('student_id', me.id).is('acknowledged_at', null);
-        el = $('mentorBadge');
-      } else if (me.role === 'faculty') {
-        r = await sb.from('profile_edit_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending');
-        el = $('menteeBadge');
+        var res = await Promise.all([
+          sb.from('mentor_alerts').select('id', { count: 'exact', head: true }).eq('student_id', me.id).is('acknowledged_at', null),
+          sb.rpc('student_quiz_list')
+        ]);
+        if (!res[0].error) showBadge($('mentorBadge'), res[0].count);
+        if (!res[1].error && Array.isArray(res[1].data)) {
+          var openQ = res[1].data.filter(function (q) {
+            return q.status === 'live' && (!q.attempt_status || q.attempt_status === 'in_progress' || (q.attempt_status === 'locked_violation' && q.retry_status === 'approved'));
+          }).length;
+          showBadge($('studentQuizBadge'), openQ);
+        }
+      } else if (me.role === 'faculty' || me.role === 'admin' || me.role === 'hod') {
+        var jobs = [sb.from('quiz_retry_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending')];
+        if (me.role === 'faculty') jobs.push(sb.from('profile_edit_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending'));
+        var sr = await Promise.all(jobs);
+        if (!sr[0].error) showBadge($('quizRetryBadge'), sr[0].count);
+        if (sr[1] && !sr[1].error) showBadge($('menteeBadge'), sr[1].count);
       }
-      if (el && r && !r.error && r.count) { el.textContent = r.count; el.hidden = false; el.setAttribute('aria-label', r.count + ' waiting'); }
     } catch (e) { /* a missing badge is not worth an error on screen */ }
   }
 
   // ---------------------------------------------------------------- errors
+
+  function isSchemaMissing(err) {
+    var m = (err && err.message) || String(err || '');
+    return /could not find the (table|function)|does not exist|schema cache|42P01|42883|PGRST20[25]/i.test(m);
+  }
 
   // Never leave a page stuck on "Loading…": show what went wrong instead.
   function showError(msg) {
@@ -381,6 +404,6 @@
     DAYS: DAYS, DAYS_SHORT: DAYS_SHORT, PERIODS: PERIODS, BREAK_AFTER: BREAK_AFTER, periodAt: periodAt, periodTime: periodTime,
     sectionLabel: sectionLabel, classLabel: classLabel, pct: pct, initials: initials, busy: busy, say: say, toast: toast,
     theme: theme, setTheme: setTheme, getMe: getMe, requireRole: requireRole, mustChange: mustChange, currentTerm: currentTerm, inTerm: inTerm, signOut: signOut,
-    shell: shell, setHead: setHead
+    shell: shell, setHead: setHead, isSchemaMissing: isSchemaMissing
   };
 })();

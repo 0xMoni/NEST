@@ -21,11 +21,14 @@
     must(sb.from('assessments').select('id', { count: 'exact', head: true }).eq('published', false)),
     must(sb.from('profile_edit_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending')),
     must(sb.from('mentorships').select('student_id, profiles!mentorships_student_id_fkey(full_name, usn)').eq('mentor_id', me.id)),
-    must(sb.from('mentor_alerts').select('id', { count: 'exact', head: true }).eq('mentor_id', me.id).is('acknowledged_at', null))
+    must(sb.from('mentor_alerts').select('id', { count: 'exact', head: true }).eq('mentor_id', me.id).is('acknowledged_at', null)),
+    sb.from('quizzes').select('id, title, topic, status, delivery_mode').order('created_at', { ascending: false }).limit(5).then(function (r) { return r.error ? [] : (r.data || []); }, function () { return []; }),
+    sb.from('quiz_retry_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending').then(function (r) { return r.error ? 0 : (r.count || 0); }, function () { return 0; })
   ]);
   var week = res[0].data || [];
   var marked = {}; (res[1].data || []).forEach(function (m) { marked[m.assignment_id + ':' + m.period] = true; });
   var drafts = res[2].count || 0, requests = res[3].count || 0, openAlerts = res[5].count || 0;
+  var recentQuizzes = res[6] || [], quizRetries = res[7] || 0;
   var mentees = (res[4].data || []).filter(function (m) { return m.profiles; });
 
   // Mentees below 75% in any subject.
@@ -69,6 +72,24 @@
     return '<a class="stat' + (risk ? ' is-risk' : '') + '" href="' + href + '"><div class="eyebrow">' + label + '</div><div class="stat-value">' + value + '</div><div class="stat-note">' + note + '</div></a>';
   }
 
+  var quizzesCard =
+    '<section class="card"><div class="card-head"><h2>Quizzes</h2>' +
+      '<div class="row">' +
+        (quizRetries ? '<a class="btn sm" href="quizzes.html?tab=retries"><span class="pill risk" style="margin-right:4px">' + quizRetries + '</span> Retry requests</a>' : '') +
+        '<a class="btn sm" href="quizzes.html">All quizzes</a>' +
+        '<a class="btn sm primary" href="quizzes.html?tab=builder">+ New quiz</a>' +
+      '</div></div>' +
+      (recentQuizzes.length
+        ? '<ul class="list">' + recentQuizzes.slice(0, 3).map(function (q) {
+            var cls = q.status === 'live' ? 'ok' : q.status === 'closed' ? 'muted' : 'watch';
+            return '<li><div class="list-row"><span><span class="title-line">' + esc(q.title) + '</span> ' +
+              '<span class="pill ' + cls + '">' + esc(q.status) + '</span> ' +
+              '<span class="dim">' + esc(q.topic || 'General') + ' · ' + (q.delivery_mode === 'live' ? 'Live host' : 'Self-paced') + '</span></span>' +
+              '<a class="link" href="quizzes.html?quiz=' + encodeURIComponent(q.id) + '">Open</a></div></li>';
+          }).join('') + '</ul>'
+        : '<p class="empty">No quizzes yet. Frame a manual quiz or generate one from any topic or lecture notes.</p>') +
+    '</section>';
+
   app.innerHTML =
     '<section class="stats" aria-label="Waiting on you">' +
       stat('marks.html', 'Marks not published', drafts, drafts ? 'Students can\'t see these yet' : 'Nothing in draft') +
@@ -77,6 +98,7 @@
       stat('mentees.html#alerts', 'Alerts not acknowledged', openAlerts, openAlerts ? 'Sent, not yet seen to' : 'All acknowledged') +
     '</section>' +
     '<section class="card"><div class="card-head"><h2>Today\'s classes</h2><a class="link" href="attendance.html">All classes</a></div>' + classes + '</section>' +
+    quizzesCard +
     (atRisk.length ? '<section class="card"><div class="card-head"><h2>Mentees who need a word</h2><a class="link" href="mentees.html">Mentees</a></div><ul class="list">' +
       atRisk.map(function (x) {
         return '<li><div class="list-row"><span><span class="title-line">' + esc(x.m.full_name) + '</span> <span class="dim">' + esc(x.m.usn || '') + '</span></span>' +

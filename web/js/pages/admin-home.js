@@ -19,11 +19,16 @@
     count('profiles', function (q) { return q.eq('role', 'faculty'); }),
     count('sections'), count('subjects'), count('faculty_assignments'), count('timetable_slots'),
     count('mentorships'), count('section_students'),
-    count('profiles', function (q) { return q.eq('must_change_password', true); })
+    count('profiles', function (q) { return q.eq('must_change_password', true); }),
+    sb.from('quizzes').select('id, status').then(function (r) { return r.error ? null : (r.data || []); }, function () { return null; }),
+    sb.from('quiz_retry_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending').then(function (r) { return r.error ? 0 : (r.count || 0); }, function () { return 0; })
   ]);
   var secs = (await must(N.inTerm(sb.from('sections').select('id, dept, semester, name'), 'term_id', term))).data || [];
   secs.sort(function (a, b) { return N.sectionLabel(a).localeCompare(N.sectionLabel(b)); });
   var students = c[0], faculty = c[1], sections = c[2], subjects = c[3], assignments = c[4], slots = c[5], mentored = c[6], enrolled = c[7], defaultPw = c[8];
+  var quizRows = c[9], quizPending = c[10] || 0;
+  var quizLive = (quizRows || []).filter(function (q) { return q.status === 'live'; }).length;
+  var quizDraft = (quizRows || []).filter(function (q) { return q.status === 'draft'; }).length;
 
   function stat(href, label, value, note, risk) {
     return '<a class="stat' + (risk ? ' is-risk' : '') + '" href="' + href + '"><div class="eyebrow">' + label + '</div><div class="stat-value">' + value + '</div><div class="stat-note">' + note + '</div></a>';
@@ -48,6 +53,19 @@
         : '<p class="empty">No sections yet.</p>') +
     '</section>';
 
+  var quizzesCard =
+    '<section class="card"><div class="card-head"><h2>Quizzes</h2>' +
+      '<div class="row">' +
+        (quizPending ? '<a class="btn sm" href="quizzes.html?tab=retries"><span class="pill risk" style="margin-right:4px">' + quizPending + '</span> Retry requests</a>' : '') +
+        '<a class="btn sm" href="quizzes.html">Open quizzes</a>' +
+        '<a class="btn sm primary" href="quizzes.html?tab=builder">+ New quiz</a>' +
+      '</div></div>' +
+      (quizRows === null
+        ? '<p class="dim" style="margin:0">Open <a class="link" href="quizzes.html">Quizzes</a> to create manual or AI quizzes, monitor leaderboards, and review retry permissions.</p>'
+        : '<p style="margin:0"><b>' + quizLive + '</b> live · <b>' + quizDraft + '</b> draft · <b>' + quizRows.length + '</b> total across the department' +
+            (quizPending ? ' · <b style="color:var(--risk)">' + quizPending + ' locked student retry request' + (quizPending === 1 ? '' : 's') + ' waiting</b>' : '') + '.</p>') +
+    '</section>';
+
   if (hod) {
     await hodView();
     if (secs.length) N.exportXlsx.buttons(N.$('xbtns'), me, function () { return N.exportXlsx.sectionWorkbook(N.$('xsec').value); });
@@ -65,7 +83,7 @@
     '<section class="card"><div class="card-head"><h2>Still to do</h2></div>' +
       (todo.length ? '<ul class="list">' + todo.map(function (t) { return '<li><div class="list-row"><span>' + esc(t[0]) + '</span><a class="link" href="' + t[1] + '">Open</a></div></li>'; }).join('') + '</ul>'
                    : '<p class="empty">Everything is set up.</p>') +
-    '</section>' + excel;
+    '</section>' + quizzesCard + excel;
 
   if (secs.length) N.exportXlsx.buttons(N.$('xbtns'), me, function () { return N.exportXlsx.sectionWorkbook(N.$('xsec').value); });
 
@@ -128,6 +146,6 @@
             return '<tr><td class="subj"><a class="link" href="student.html?s=' + encodeURIComponent(s.id) + '">' + esc(p.full_name || '—') + '</a> <span class="code">' + esc(p.usn || '') + '</span></td>' +
               '<td>' + esc(label[s.section] || '') + '</td><td class="n">' + (s.pct === null ? '—' : s.pct + '%') + '</td><td class="dim">' + esc(s.short.join(', ')) + '</td></tr>';
           }).join('') + '</tbody></table></div>') +
-      '</section>' + excel;
+      '</section>' + quizzesCard + excel;
   }
 })();
