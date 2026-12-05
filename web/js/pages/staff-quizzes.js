@@ -372,7 +372,7 @@
             '<td><span class="pill ' + stCls + '">' + esc(q.status) + '</span></td>' +
             '<td class="actions">' +
               (mgr || hod ? '<button type="button" class="btn sm" data-open="' + esc(q.id) + '">Analytics</button> ' : '') +
-              (mgr && q.delivery_mode === 'live' && qn > 0 ? '<button type="button" class="btn sm primary" data-livehost="' + esc(q.id) + '">Host live</button> ' : '') +
+              (mgr && q.delivery_mode === 'live' && q.status !== 'closed' && qn > 0 ? '<button type="button" class="btn sm primary" data-livehost="' + esc(q.id) + '">Host live</button> ' : '') +
               (mgr && q.status === 'draft' ? '<button type="button" class="btn sm" data-edit="' + esc(q.id) + '">Edit</button> ' : '') +
               (mgr && q.status === 'draft' && qn > 0 ? '<button type="button" class="btn sm primary" data-status="' + esc(q.id) + ':live">Go live</button> ' : '') +
               (mgr && q.status === 'live' ? '<button type="button" class="btn sm" data-status="' + esc(q.id) + ':closed">Close</button> ' : '') +
@@ -652,8 +652,8 @@
       '<div><h2>' + esc(q.title) + '</h2><span class="aside">' + esc(scopeLabel(q)) + ' · ' + esc(q.topic || 'General') + ' · ' + q.status.toUpperCase() + '</span></div>' +
       '<div class="row">' +
         '<button type="button" class="btn sm" data-tab="list">Back</button>' +
-        (mgr && q.delivery_mode === 'live' && qs.length ? '<button type="button" class="btn sm primary" data-livehost="' + esc(q.id) + '">Live Host Presenter</button>' : '') +
-        (mgr && q.status !== 'live' ? '<button type="button" class="btn sm primary" data-status="' + esc(q.id) + ':live">Go live</button>' : '') +
+        (mgr && q.delivery_mode === 'live' && q.status !== 'closed' && qs.length ? '<button type="button" class="btn sm primary" data-livehost="' + esc(q.id) + '">Live Host Presenter</button>' : '') +
+        (mgr && q.status === 'draft' && qs.length ? '<button type="button" class="btn sm primary" data-status="' + esc(q.id) + ':live">Go live</button>' : '') +
         (mgr && q.status === 'live' ? '<button type="button" class="btn sm" data-status="' + esc(q.id) + ':closed">Close quiz</button>' : '') +
         (qs.length && !hod ? '<button type="button" class="btn sm" data-remix="' + esc(q.id) + '">Reuse &amp; Remix</button>' : '') +
       '</div></div>' +

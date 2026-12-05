@@ -92,6 +92,7 @@ already applied"* instead of running out of order. To see what a database has:
 | `20261205000000_ai_quiz_engine.sql` | Quizzes: manual or AI-made, for a class, section, semester or the department; anti-cheat lock with a retry the teacher approves; leaderboard, per-question analytics, a student's weak areas. Students never see the answer key while a quiz is open |
 | `20261205010000_quiz_live_host.sql` | Live quizzes: the teacher hosts from the projector, one question at a time, and reveals each answer |
 | `20261205020000_quiz_fixes.sql` | Quiz fixes: answers shown only once a quiz closes; the debrief (it names students below 40%) readable by staff only; the HOD sees quizzes but changes none; closing a quiz finalises open attempts; answer time measured by the server; a daily limit on weak-spot drills |
+| `20261205030000_closed_quiz_stays_closed.sql` | A closed quiz can't go live again (its answers may be out); Reuse & Remix runs it again as a new quiz |
 
 **Run `20261118000000`, `20261118010000` and `20261119000000` before using the
 current pages**, in that order: the pages read the views the first two create
@@ -165,7 +166,7 @@ the mentor looks at them. The checks themselves: `node --test supabase/functions
 ### The quiz AI (Edge Functions)
 
 Three functions write questions, the teacher's debrief after a quiz, and a
-student's weak-spot drill. Run the three `20261205…` migrations first, then:
+student's weak-spot drill. Run the `20261205…` migrations first, then:
 
 ```
 npx supabase secrets set GROQ_API_KEY=... --project-ref <your-project-ref>   # or GEMINI_API_KEY
