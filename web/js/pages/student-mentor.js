@@ -21,7 +21,7 @@
     N.setHead(null, open.length ? open.length + ' thing' + (open.length === 1 ? '' : 's') + ' waiting on you.' : 'Nothing outstanding.');
 
     var card = !mentor
-      ? '<section class="card"><p class="empty">No mentor has been assigned to you yet. The HOD sets this.</p></section>'
+      ? '<section class="card"><p class="empty">No mentor has been assigned to you yet. The office sets this.</p></section>'
       : '<section class="card"><div class="row" style="gap:16px;margin-bottom:18px">' +
           '<span class="ini" style="width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font-family:var(--head);font-weight:600;background:var(--gold-soft);color:var(--gold)">' + esc(N.initials(mentor.full_name)) + '</span>' +
           '<div><div class="eyebrow">Your mentor</div><div style="font-family:var(--head);font-weight:600;font-size:20px;margin-top:4px">' + esc(mentor.full_name) + '</div>' +

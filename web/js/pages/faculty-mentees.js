@@ -70,7 +70,7 @@
     var pre = N.param('to');
 
     var table = !mentees.length
-      ? '<p class="empty">No students have been assigned to you as mentees yet. The HOD sets this.</p>'
+      ? '<p class="empty">No students have been assigned to you as mentees yet. The office sets this.</p>'
       : '<div class="table-wrap"><table class="data"><thead><tr><th>USN</th><th>Name</th><th>Attendance</th><th>Below 75% in</th><th>Marks</th><th>Open alerts</th><th></th></tr></thead><tbody>' +
         mentees.map(function (m) { return { m: m, s: summary[m.id] }; })
           .sort(function (a, b) { return ((b.s && b.s.short.length) || 0) - ((a.s && a.s.short.length) || 0); })

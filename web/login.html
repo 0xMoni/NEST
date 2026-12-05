@@ -106,7 +106,7 @@
       if (!who) {
         go.disabled = false; go.textContent = 'Log in';
         submitting = false;
-        return AUTH.fail('Signed in, but this account has no NEST profile. Ask the HOD to check it.', email);
+        return AUTH.fail('Signed in, but this account has no NEST profile. Ask the office to check it.', email);
       }
       location.replace(NEST.mustChange(who) ? 'change-password.html' : NEST.homeFor(who.role));
     } catch (err) {

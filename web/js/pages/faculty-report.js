@@ -10,7 +10,7 @@
   var as = await must(N.inTerm(sb.from('faculty_assignments').select('id, section_id, subject_id, group_name, sections!inner(dept, semester, name), subjects!inner(code, name)').eq('faculty_id', me.id), 'sections.term_id', term));
   var classes = (as.data || []).sort(function (a, b) { return (a.subjects.code + N.classLabel(a.sections, a.group_name)).localeCompare(b.subjects.code + N.classLabel(b.sections, b.group_name)); });
   if (!classes.length) {
-    app.innerHTML = '<div class="card"><p class="empty">You are not assigned to any class yet. The HOD sets this.</p></div>';
+    app.innerHTML = '<div class="card"><p class="empty">You are not assigned to any class yet. The office sets this.</p></div>';
     return;
   }
 

@@ -91,7 +91,7 @@
       stat('student/scorecard.html', 'Scorecard', nScored ? nScored + '<small> subject' + (nScored === 1 ? '' : 's') + '</small>' : '—',
         nScored ? marks.length + ' published mark' + (marks.length === 1 ? '' : 's') : 'Nothing published yet', false, '', popMarks) +
       stat('student/mentor.html', 'Mentor', esc(mentor || 'Not assigned'),
-        alerts.length ? '<b>' + alerts.length + ' thing' + (alerts.length === 1 ? '' : 's') + ' waiting on you</b>' : mentor ? 'Nothing outstanding' : 'The HOD assigns this', alerts.some(function (a) { return a.urgent; }), ' small', popMentor) +
+        alerts.length ? '<b>' + alerts.length + ' thing' + (alerts.length === 1 ? '' : 's') + ' waiting on you</b>' : mentor ? 'Nothing outstanding' : 'The office assigns this', alerts.some(function (a) { return a.urgent; }), ' small', popMentor) +
     '</section>' +
 
     '<section class="card"><div class="card-head"><h2>Today</h2><span class="aside">' + esc(dayLine) + '</span></div>' +

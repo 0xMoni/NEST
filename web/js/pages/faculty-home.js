@@ -104,5 +104,5 @@
         return '<li><div class="list-row"><span><span class="title-line">' + esc(x.m.full_name) + '</span> <span class="dim">' + esc(x.m.usn || '') + '</span></span>' +
           '<span class="pill risk">' + esc(x.subjects.join(', ')) + '</span></div></li>';
       }).join('') + '</ul></section>' : '') +
-    '<section class="card"><div class="card-head"><h2>Your week</h2></div>' + (week.length ? weekHtml : '<p class="empty">You have no classes on the timetable yet. The HOD sets this.</p>') + '</section>';
+    '<section class="card"><div class="card-head"><h2>Your week</h2></div>' + (week.length ? weekHtml : '<p class="empty">You have no classes on the timetable yet. The office sets this.</p>') + '</section>';
 })();

@@ -23,7 +23,7 @@
     ts = ts.filter(function (t) { return byId[t.assignment_id]; }); // only this teacher's classes
 
     if (!as.length) {
-      app.innerHTML = '<div class="card"><p class="empty">You are not assigned to any class yet. The HOD sets this.</p></div>';
+      app.innerHTML = '<div class="card"><p class="empty">You are not assigned to any class yet. The office sets this.</p></div>';
       return;
     }
 
