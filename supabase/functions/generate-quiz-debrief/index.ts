@@ -126,7 +126,7 @@ Deno.serve(async (req) => {
 
   try {
     const { system, user } = buildDebriefPrompt(stats);
-    const raw = await callAIJSON(system, user, { temperature: 0.3, maxTokens: 2048 });
+    const raw = await callAIJSON(system, user, { temperature: 0.3, maxTokens: 4096 });
     const debrief = normalizeDebrief(raw, stats);
 
     const { error: saveErr } = await ctx.admin

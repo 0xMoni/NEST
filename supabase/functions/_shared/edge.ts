@@ -93,7 +93,7 @@ export async function callAIJSON(
   const maxTokens = opts.maxTokens ?? 4096;
 
   if (groqKey) {
-    const model = Deno.env.get('GROQ_MODEL') || 'llama-3.3-70b-versatile';
+    const model = Deno.env.get('GROQ_MODEL') || 'openai/gpt-oss-120b';
     const resp = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       signal: AbortSignal.timeout(45000),
