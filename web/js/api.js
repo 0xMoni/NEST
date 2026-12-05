@@ -135,13 +135,11 @@
 
   // ---------------------------------------------------------------- theme
 
-  // Follows the operating system until someone picks one; the choice is then
-  // remembered on this device. The login page reads the same key.
+  // Light until someone picks dark; the choice is then remembered on this
+  // device. The login page reads the same key.
   var THEME_KEY = 'nest-theme';
   function theme() {
-    var t = document.documentElement.getAttribute('data-theme');
-    if (t === 'light' || t === 'dark') return t;
-    return matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
   }
   function setTheme(t) {
     document.documentElement.setAttribute('data-theme', t);
