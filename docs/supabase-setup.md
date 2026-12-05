@@ -206,6 +206,12 @@ cp web/config.example.js web/config.js
 Put the **Project URL** and the **publishable key** in `web/config.js`. Never the
 secret key: everything in `web/` runs in the browser.
 
+**On Vercel** there is no `config.js` (it's gitignored): `vercel.json` has the
+build write it from two environment variables, `NEST_SUPABASE_URL` and
+`NEST_SUPABASE_PUBLISHABLE_KEY` (and optionally `NEST_GOOGLE_CLIENT_ID`). Set
+them under the project's **Environment Variables**; the build stops if either
+is missing or is a secret key.
+
 ## 7. Allow the reset-password link
 
 **Authentication → URL Configuration**:
