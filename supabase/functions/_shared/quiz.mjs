@@ -7,7 +7,9 @@ export const ALLOWED_DIFFICULTIES = ['Easy', 'Medium', 'Hard'];
 
 export function extractJSON(raw) {
   if (raw && typeof raw === 'object') return raw;
-  const text = String(raw ?? '').trim();
+  const text = String(raw ?? '')
+    .replace(/<think>[\s\S]*?<\/think>/gi, '')
+    .trim();
   if (!text) throw new Error('Empty response from AI model.');
 
   try {

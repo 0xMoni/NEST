@@ -401,6 +401,10 @@ verify_jwt = false
 [functions.generate-weak-spot-drill]
 verify_jwt = false
 
+# ATS Resume Scorer verifies the caller's Bearer JWT inside requireAuth().
+[functions.review-resume]
+verify_jwt = false
+
 [analytics]
 enabled = true
 port = 54327

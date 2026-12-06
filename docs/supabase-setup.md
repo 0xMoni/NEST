@@ -94,6 +94,8 @@ already applied"* instead of running out of order. To see what a database has:
 | `20261205020000_quiz_fixes.sql` | Quiz fixes: answers shown only once a quiz closes; the debrief (it names students below 40%) readable by staff only; the HOD sees quizzes but changes none; closing a quiz finalises open attempts; answer time measured by the server; a daily limit on weak-spot drills |
 | `20261205030000_closed_quiz_stays_closed.sql` | A closed quiz can't go live again (its answers may be out); Reuse & Remix runs it again as a new quiz |
 | `20261205040000_quiz_pick_sections.sql` | A teacher gives a quiz to one of their classes or ticks the sections that take it; no more one-click "whole department". Older quizzes keep their audience |
+| `20261206000000_ai_resumes.sql` | ATS Resume Scorer: `ai_resume_reviews` with persistent checklist state, read-only mentor/HOD access, no client score tampering, and a 5/day student AI limit |
+| `20261206010000_resume_claim_refund.sql` | ATS claim safety: service-only `release_failed_resume_claim()` so failed AI/DB calls never burn a student's 5/day quota |
 
 **Run `20261118000000`, `20261118010000` and `20261119000000` before using the
 current pages**, in that order: the pages read the views the first two create
@@ -179,6 +181,19 @@ done
 Type the key into Terminal yourself; it never goes in a file in the repo. Without
 it, quizzes still work: only the AI buttons say the AI isn't set up. The checks:
 `npm run test:quiz`.
+
+### The ATS resume scorer (Edge Function)
+
+`supabase/functions/review-resume/` scores a student's uploaded or pasted resume
+against ATS rules and saves the review in `ai_resume_reviews` using the same
+`GROQ_API_KEY` (or `GEMINI_API_KEY`) secret. Run `20261206000000_ai_resumes.sql`
+first, then:
+
+```
+npx supabase functions deploy review-resume --no-verify-jwt --project-ref <your-project-ref>
+```
+
+The checks: `npm run test:resume`.
 
 ## 5. Put people in it
 

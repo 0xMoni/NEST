@@ -29,11 +29,14 @@
     must(scope(sb.from('v_student_attendance').select('subject_code, subject_name, held, attended, percentage, short').eq('student_id', p.id)).order('subject_code')),
     must(scope(sb.from('v_student_scorecard').select('subject_code, subject_name, title, scored, max_marks, percentage').eq('student_id', p.id)).order('subject_code')),
     sb.from('mentorships').select('profiles!mentorships_mentor_id_fkey(full_name)').eq('student_id', p.id).maybeSingle(),
-    sb.from('certificates').select('id, title, provider, issued_on, file_path').eq('student_id', p.id).eq('status', 'verified').order('issued_on', { ascending: false })
+    sb.from('certificates').select('id, title, provider, issued_on, file_path').eq('student_id', p.id).eq('status', 'verified').order('issued_on', { ascending: false }),
+    // not must(): a database from before 20261206000000_ai_resumes.sql has no ai_resume_reviews table
+    sb.from('ai_resume_reviews').select('id, resume_title, target_role, overall_score, score_badge, review_data, created_at').eq('student_id', p.id).order('created_at', { ascending: false }).limit(5)
   ]);
   var att = res[0].data || [], marks = res[1].data || [];
   var mentor = res[2].data && res[2].data.profiles ? res[2].data.profiles.full_name : (me.role === 'faculty' ? me.full_name : null);
   var certs = res[3].error ? null : (res[3].data || []);
+  var resumes = res[4].error ? null : (res[4].data || []);
 
   N.setHead(p.full_name, [p.usn, p.dept && p.semester ? p.dept + ' · Semester ' + p.semester : null].filter(Boolean).join(' · '));
 
@@ -98,7 +101,26 @@
         return '<li><div class="list-row"><div><div class="title-line">' + esc(c.title) + '</div><div class="meta-line">' + esc([c.provider, c.issued_on ? N.fmtDate(c.issued_on) : null].filter(Boolean).join(' · ')) + '</div></div>' +
           // the HOD can take out one uploaded or verified by mistake; nobody else can remove a verified one
           (dept ? '<div class="row no-print"><button class="btn sm danger" data-rmcert="' + esc(c.id) + '">Remove</button></div>' : '') + '</div></li>';
-      }).join('') + '</ul>' : '<p class="empty">None verified yet.</p>') + '<p class="msg no-print" id="certMsg" role="status"></p></section>');
+      }).join('') + '</ul>' : '<p class="empty">None verified yet.</p>') + '<p class="msg no-print" id="certMsg" role="status"></p></section>') +
+
+    (resumes === null ? '' :
+    '<section class="card"><div class="card-head"><h2>ATS Resume Reviews</h2><span class="aside">Placement readiness · read-only</span></div>' +
+      (resumes.length ? '<ul class="list">' + resumes.map(function (rv, idx) {
+        var sc = Number(rv.overall_score || 0);
+        var pCls = sc >= 80 ? 'ok' : sc >= 60 ? 'watch' : 'risk';
+        var rd = rv.review_data || {};
+        var pkg = rd.package_prediction || {};
+        var gaps = (rd.loopholes || []).slice(0, 2).map(function (l) { return l.loophole; }).filter(Boolean);
+        return '<li><div class="list-row" style="align-items:flex-start">' +
+          '<div style="flex:1;min-width:240px">' +
+            '<div class="title-line">' + esc(rv.resume_title) + ' <span class="pill ' + pCls + '">' + sc + '/100 · ' + esc(rv.score_badge) + '</span></div>' +
+            '<div class="meta-line">' + esc(rv.target_role) + ' · ' + esc(N.fmtDateTime(rv.created_at)) +
+              (pkg.current_bracket ? ' · Current est.: ' + esc(pkg.current_bracket) : '') +
+              (pkg.potential_bracket ? ' → Unlocked: ' + esc(pkg.potential_bracket) : '') + '</div>' +
+            (idx === 0 && rd.summary_critique ? '<p class="dim" style="margin:6px 0 0;font-size:14px">' + esc(rd.summary_critique) + '</p>' : '') +
+            (idx === 0 && gaps.length ? '<div class="meta-line" style="margin-top:4px"><b>Top gaps to coach:</b> ' + esc(gaps.join(' · ')) + '</div>' : '') +
+          '</div></div></li>';
+      }).join('') + '</ul>' : '<p class="empty">No ATS resume reviews run yet.</p>') + '</section>');
 
   app.addEventListener('click', async function (e) {
     var b = e.target.closest('[data-rmcert]'); if (!b) return;
