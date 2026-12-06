@@ -82,6 +82,50 @@ export async function selectAll<T = Record<string, unknown>>(
   }
 }
 
+async function callGroqJSON(
+  groqKey: string,
+  model: string,
+  systemPrompt: string,
+  userPrompt: string,
+  temperature: number,
+  maxTokens: number,
+  useJsonFormat = true
+): Promise<unknown> {
+  const payload: Record<string, unknown> = {
+    model,
+    messages: [
+      { role: 'system', content: systemPrompt },
+      { role: 'user', content: userPrompt }
+    ],
+    temperature,
+    max_tokens: maxTokens
+  };
+  if (useJsonFormat) payload.response_format = { type: 'json_object' };
+
+  const resp = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    signal: AbortSignal.timeout(45000),
+    headers: {
+      Authorization: `Bearer ${groqKey}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify(payload)
+  });
+
+  if (!resp.ok) {
+    const errBody = await resp.json().catch(() => ({}));
+    const msg = errBody?.error?.message || `Groq API error (${resp.status}).`;
+    const err = new Error(msg) as Error & { status?: number; code?: string };
+    err.status = resp.status;
+    err.code = errBody?.error?.code;
+    throw err;
+  }
+
+  const data = await resp.json();
+  const content = data?.choices?.[0]?.message?.content;
+  return extractJSON(content);
+}
+
 export async function callAIJSON(
   systemPrompt: string,
   userPrompt: string,
@@ -92,34 +136,30 @@ export async function callAIJSON(
   const temperature = opts.temperature ?? 0.35;
   const maxTokens = opts.maxTokens ?? 4096;
 
-  if (groqKey) {
-    const model = Deno.env.get('GROQ_MODEL') || 'openai/gpt-oss-120b';
-    const resp = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-      method: 'POST',
-      signal: AbortSignal.timeout(45000),
-      headers: {
-        Authorization: `Bearer ${groqKey}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        model,
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userPrompt }
-        ],
-        response_format: { type: 'json_object' },
-        temperature,
-        max_tokens: maxTokens
-      })
-    });
+  let lastErr: (Error & { status?: number }) | null = null;
 
-    if (!resp.ok) {
-      const errBody = await resp.json().catch(() => ({}));
-      throw new Error(errBody?.error?.message || `Groq API error (${resp.status}).`);
+  if (groqKey) {
+    const primary = Deno.env.get('GROQ_MODEL') || 'openai/gpt-oss-120b';
+    const models = Array.from(new Set([primary, 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b']));
+
+    for (const model of models) {
+      try {
+        return await callGroqJSON(groqKey, model, systemPrompt, userPrompt, temperature, maxTokens, true);
+      } catch (err) {
+        const e = err as Error & { status?: number; code?: string };
+        lastErr = e;
+        // Retry once without strict response_format if Groq rejected json_validate_failed
+        // or the model emitted prose/think wrappers around valid JSON.
+        if (e.status === 400 || /json|parse/i.test(e.message)) {
+          try {
+            return await callGroqJSON(groqKey, model, systemPrompt, userPrompt, temperature, maxTokens, false);
+          } catch (retryErr) {
+            lastErr = retryErr as Error & { status?: number };
+          }
+        }
+        // Fail over to secondary Groq models (separate TPM quotas) on 429/400/5xx/timeout.
+      }
     }
-    const data = await resp.json();
-    const content = data?.choices?.[0]?.message?.content;
-    return extractJSON(content);
   }
 
   if (geminiKey) {
@@ -149,5 +189,6 @@ export async function callAIJSON(
     return extractJSON(content);
   }
 
+  if (lastErr) throw lastErr;
   throw new Error('Missing GROQ_API_KEY or GEMINI_API_KEY in Edge Function secrets.');
 }

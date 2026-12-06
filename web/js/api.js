@@ -234,6 +234,7 @@
     list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
     news: '<path d="M4 4h13a2 2 0 0 1 2 2v13a1 1 0 0 0 2 0V8"/><path d="M4 4v15a2 2 0 0 0 2 2h15"/><path d="M8 8h7M8 12h7M8 16h4"/>',
     quiz: '<circle cx="12" cy="12" r="9"/><path d="M9.2 9.2a3 3 0 0 1 5.6 1c0 2-2.8 2.4-2.8 4"/><circle cx="12" cy="17.2" r=".7" fill="currentColor"/>',
+    doc: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/>',
     out: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>'
   };
   function icon(name) {
@@ -250,6 +251,7 @@
       ['mentor', 'student/mentor.html', 'Mentor', 'users', 'mentorBadge'],
       ['news', 'student/news.html', 'News & events', 'news'],
       ['certifications', 'student/certifications.html', 'Certifications', 'layers'],
+      ['resume', 'student/resume.html', 'ATS Resume', 'doc'],
       ['profile', 'student/profile.html', 'Profile', 'user']
     ],
     faculty: [

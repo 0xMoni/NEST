@@ -1,0 +1,484 @@
+/* NEST ATS Resume Scorer styles — built strictly on nest.css tokens (Light & Dark themes). */
+
+.rs-wrap {
+  display: grid;
+  gap: 24px;
+  max-width: 1100px;
+  width: 100%;
+}
+
+.rs-tabs {
+  display: flex;
+  gap: 8px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 12px;
+  margin-bottom: 16px;
+}
+
+.rs-tab {
+  font-family: var(--head);
+  font-size: 13px;
+  font-weight: 600;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--muted);
+  padding: 8px 14px;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: background .15s, color .15s, border-color .15s;
+}
+
+.rs-tab:hover {
+  color: var(--text);
+}
+
+.rs-tab.active {
+  background: var(--surface-2);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.rs-drop {
+  border: 2px dashed var(--border-strong);
+  border-radius: 14px;
+  background: var(--surface-2);
+  padding: 32px 20px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color .2s, background .2s;
+  display: grid;
+  place-items: center;
+  gap: 6px;
+}
+
+.rs-drop:hover, .rs-drop.over {
+  border-color: var(--gold);
+  background: var(--gold-soft);
+}
+
+.rs-drop-title { font-family: var(--head); font-size: 14.5px; font-weight: 600; color: var(--text); margin: 0; }
+.rs-drop-sub { font-size: 13.5px; color: var(--muted); margin: 0; }
+
+.rs-file-preview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 12px 16px;
+}
+
+.rs-file-name {
+  font-family: var(--head);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.rs-textarea {
+  width: 100%;
+  min-height: 170px;
+  line-height: 1.55;
+}
+
+.rs-role-box {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.rs-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rs-chip {
+  font-family: var(--head);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 6px 12px;
+  cursor: pointer;
+  transition: color .15s, border-color .15s, background .15s;
+}
+
+.rs-chip:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+
+.rs-chip.active {
+  color: var(--text);
+  border-color: var(--gold);
+  background: var(--gold-soft);
+  font-weight: 600;
+}
+
+.rs-jd-details {
+  margin-top: 14px;
+}
+
+.rs-jd-details summary {
+  cursor: pointer;
+  font-family: var(--head);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.rs-jd-details[open] summary {
+  margin-bottom: 10px;
+  color: var(--text);
+}
+
+.rs-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+/* Report layout */
+.rs-report {
+  display: grid;
+  gap: 24px;
+}
+
+.rs-hero {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 28px;
+  align-items: center;
+}
+
+@media (max-width: 760px) {
+  .rs-hero {
+    grid-template-columns: 1fr;
+    text-align: center;
+  }
+  .rs-hero .row {
+    justify-content: center;
+  }
+}
+
+.rs-gauge-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.rs-gauge {
+  width: 126px;
+  height: 126px;
+  border-radius: 50%;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  box-shadow: var(--shadow);
+}
+
+.rs-gauge-inner {
+  width: 100px;
+  height: 100px;
+  border-radius: 50%;
+  background: var(--surface);
+  display: grid;
+  place-content: center;
+}
+
+.rs-score {
+  font-family: var(--head);
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--text);
+}
+
+.rs-score-max {
+  font-size: 12px;
+  color: var(--faint);
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+.rs-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+}
+
+.rs-metric-card {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  padding: 16px;
+  display: grid;
+  gap: 10px;
+}
+
+.rs-metric-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: var(--head);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.rs-audit-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.rs-audit-box {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+  padding: 13px 15px;
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+
+.rs-kw-wrap {
+  display: grid;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.rs-kw-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.rs-progress {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+
+.rs-progress-bar {
+  height: 100%;
+  border-radius: 999px;
+  transition: width .45s ease;
+}
+
+/* Package prediction */
+.rs-pkg-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  gap: 18px;
+}
+
+@media (max-width: 820px) {
+  .rs-pkg-grid { grid-template-columns: 1fr; }
+}
+
+.rs-pkg-current {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-2);
+  padding: 20px;
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+
+.rs-pkg-potential {
+  border: 1.5px solid color-mix(in srgb, var(--ok) 55%, transparent);
+  border-radius: 14px;
+  background: linear-gradient(135deg, var(--ok-soft) 0%, var(--gold-soft) 100%);
+  padding: 20px;
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+
+.rs-pkg-amount {
+  font-family: var(--head);
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -.02em;
+  color: var(--text);
+  line-height: 1.15;
+}
+
+.rs-pkg-amount.green {
+  color: var(--ok);
+}
+
+/* Visual benchmark */
+.rs-img-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+
+@media (max-width: 820px) {
+  .rs-img-grid { grid-template-columns: 1fr; }
+}
+
+.rs-img-card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rs-img-wrap {
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: #ffffff;
+}
+
+.rs-img-wrap img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* Strengths & loopholes */
+.rs-two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+
+@media (max-width: 820px) {
+  .rs-two-col { grid-template-columns: 1fr; }
+}
+
+.rs-item {
+  border-bottom: 1px solid var(--border);
+  padding: 12px 0;
+}
+
+.rs-item:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.rs-fix-box {
+  margin-top: 8px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: var(--surface-2);
+  font-size: 13.5px;
+  color: var(--text);
+  border-left: 3px solid var(--ok);
+}
+
+/* Vocabulary & X-Y-Z rewrites */
+.rs-buzzwords {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 16px;
+}
+
+.rs-buzzword {
+  font-size: 13px;
+  padding: 4px 10px;
+  border-radius: 7px;
+  background: var(--risk-soft);
+  color: var(--risk);
+  text-decoration: line-through;
+  font-weight: 600;
+}
+
+.rs-rewrite-card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+  padding: 16px;
+  display: grid;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.rs-rewrite-card:last-child {
+  margin-bottom: 0;
+}
+
+.rs-rewrite-row {
+  display: grid;
+  grid-template-columns: 88px 1fr;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+@media (max-width: 600px) {
+  .rs-rewrite-row {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}
+
+/* 48-hour checklist */
+.rs-check-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  cursor: pointer;
+  margin-bottom: 8px;
+  font-size: 14.5px;
+  transition: border-color .15s;
+}
+
+.rs-check-item:hover {
+  border-color: var(--border-strong);
+}
+
+.rs-check-done {
+  text-decoration: line-through;
+  color: var(--faint);
+}
+
+/* Mentor closing note */
+.rs-motivation {
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--gold) 40%, transparent);
+  background: linear-gradient(135deg, var(--gold-soft) 0%, var(--surface-2) 100%);
+  color: var(--text);
+  padding: 22px 26px;
+  display: grid;
+  gap: 8px;
+}
+
+@media print {
+  .side, .head-actions, .no-print {
+    display: none !important;
+  }
+  .shell {
+    grid-template-columns: 1fr !important;
+  }
+  .main {
+    padding: 0 !important;
+  }
+}

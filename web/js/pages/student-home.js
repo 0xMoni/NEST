@@ -20,10 +20,14 @@
     must(sb.from('mentor_alerts').select('id, kind, urgent, title, due_text').eq('student_id', me.id).is('acknowledged_at', null)
       .order('urgent', { ascending: false }).order('created_at', { ascending: false })),
     must(sb.from('v_student_scorecard').select('subject_code').eq('student_id', me.id)),
-    sb.rpc('student_quiz_list').then(function (r) { return r.error ? [] : (r.data || []); }, function () { return []; })
+    sb.rpc('student_quiz_list').then(function (r) { return r.error ? [] : (r.data || []); }, function () { return []; }),
+    sb.from('ai_resume_reviews').select('id, resume_title, target_role, overall_score, score_badge, created_at')
+      .eq('student_id', me.id).order('created_at', { ascending: false }).limit(1)
+      .then(function (r) { return r.error ? null : ((r.data && r.data[0]) || { empty: true }); }, function () { return null; })
   ]);
 
   var rows = res[0].data || [], slots = res[1].data || [], alerts = res[3].data || [], marks = res[4].data || [], allQuizzes = res[5] || [];
+  var latestResume = res[6];
   var liveQuizzes = allQuizzes.filter(function (q) {
     return q.status === 'live' && (!q.attempt_status || q.attempt_status === 'in_progress' || q.attempt_status === 'locked_violation');
   });
@@ -127,7 +131,17 @@
         '<ul class="list">' + submittedQuizzes.slice(0, 3).map(function (q) {
           return '<li><div class="list-row"><span><span class="title-line">' + esc(q.title) + '</span> <span class="dim">Score ' + Number(q.score) + '/' + Number(q.max_score) + ' · ' + esc(q.topic || 'General') + '</span></span>' +
             '<a class="btn sm" href="' + esc(N.url('student/quizzes.html?quiz=' + encodeURIComponent(q.quiz_id))) + '">Scorecard</a></div></li>';
-        }).join('') + '</ul></section>' : '');
+        }).join('') + '</ul></section>' : '') +
+
+    (!latestResume ? ''
+      : latestResume.empty
+        ? '<section class="card"><div class="card-head"><h2>ATS Resume Scorer</h2><a class="btn sm primary" href="' + esc(N.url('student/resume.html')) + '">Score resume</a></div>' +
+            '<p class="dim" style="margin:0">Check ATS parsability, estimated LPA placement bracket, X-Y-Z bullet rewrites, and your 48-hour action checklist.</p></section>'
+        : '<section class="card"><div class="card-head"><h2>Latest ATS Resume</h2><a class="btn sm" href="' + esc(N.url('student/resume.html')) + '">All reviews</a></div>' +
+            '<div class="list-row"><span><span class="title-line">' + esc(latestResume.resume_title) + '</span> ' +
+              '<span class="pill ' + (Number(latestResume.overall_score) >= 80 ? 'ok' : Number(latestResume.overall_score) >= 60 ? 'watch' : 'risk') + '">' + Number(latestResume.overall_score) + '/100 · ' + esc(latestResume.score_badge) + '</span> ' +
+              '<span class="dim">' + esc(latestResume.target_role) + '</span></span>' +
+              '<a class="btn sm primary" href="' + esc(N.url('student/resume.html?review=' + encodeURIComponent(latestResume.id))) + '">Open report</a></div></section>');
   // Floating mentor pill: tap to open a small card, minimise it again. Remembered on this device.
   if (mentorRow) {
     var KEY = 'nest.mentorOpen', open = false;
