@@ -23,11 +23,15 @@
     sb.rpc('student_quiz_list').then(function (r) { return r.error ? [] : (r.data || []); }, function () { return []; }),
     sb.from('ai_resume_reviews').select('id, resume_title, target_role, overall_score, score_badge, created_at')
       .eq('student_id', me.id).order('created_at', { ascending: false }).limit(1)
+      .then(function (r) { return r.error ? null : ((r.data && r.data[0]) || { empty: true }); }, function () { return null; }),
+    sb.from('ai_roadmaps').select('id, career_goal, status, target_days, progress_state, verified_proofs, roadmap_data, updated_at')
+      .eq('student_id', me.id).in('status', ['active', 'paused']).order('created_at', { ascending: false }).limit(1)
       .then(function (r) { return r.error ? null : ((r.data && r.data[0]) || { empty: true }); }, function () { return null; })
   ]);
 
   var rows = res[0].data || [], slots = res[1].data || [], alerts = res[3].data || [], marks = res[4].data || [], allQuizzes = res[5] || [];
   var latestResume = res[6];
+  var activeRoadmap = res[7];
   var liveQuizzes = allQuizzes.filter(function (q) {
     return q.status === 'live' && (!q.attempt_status || q.attempt_status === 'in_progress' || q.attempt_status === 'locked_violation');
   });
@@ -141,7 +145,30 @@
             '<div class="list-row"><span><span class="title-line">' + esc(latestResume.resume_title) + '</span> ' +
               '<span class="pill ' + (Number(latestResume.overall_score) >= 80 ? 'ok' : Number(latestResume.overall_score) >= 60 ? 'watch' : 'risk') + '">' + Number(latestResume.overall_score) + '/100 · ' + esc(latestResume.score_badge) + '</span> ' +
               '<span class="dim">' + esc(latestResume.target_role) + '</span></span>' +
-              '<a class="btn sm primary" href="' + esc(N.url('student/resume.html?review=' + encodeURIComponent(latestResume.id))) + '">Open report</a></div></section>');
+              '<a class="btn sm primary" href="' + esc(N.url('student/resume.html?review=' + encodeURIComponent(latestResume.id))) + '">Open report</a></div></section>') +
+
+    (!activeRoadmap ? ''
+      : activeRoadmap.empty
+        ? '<section class="card"><div class="card-head"><h2>AI Learning Roadmap</h2><a class="btn sm primary" href="' + esc(N.url('student/roadmap.html')) + '">Build roadmap</a></div>' +
+            '<p class="dim" style="margin:0">Set your target role plus weekday &amp; weekend study hours to generate a day-by-day Learn/Build/Recall plan with verified resources.</p></section>'
+        : (function () {
+            var phases = (activeRoadmap.roadmap_data && activeRoadmap.roadmap_data.phases) || [];
+            var doneMap = (activeRoadmap.progress_state && activeRoadmap.progress_state.done) || {};
+            var proofsMap = activeRoadmap.verified_proofs || {};
+            var tot = 0, dn = 0, ver = 0;
+            phases.forEach(function (ph) {
+              var cs = ph.concepts || [];
+              tot += cs.length;
+              cs.forEach(function (c) { if (doneMap[c.id]) dn++; });
+              if (proofsMap[ph.id]) ver += cs.length;
+            });
+            var ready = tot ? Math.round((100 * dn / tot) * 0.4 + (100 * ver / tot) * 0.6) : 0;
+            return '<section class="card"><div class="card-head"><h2>Active AI Roadmap</h2><a class="btn sm" href="' + esc(N.url('student/roadmap.html')) + '">Full plan</a></div>' +
+              '<div class="list-row"><span><span class="title-line">' + esc(activeRoadmap.career_goal) + '</span> ' +
+                '<span class="pill ' + (ready >= 70 ? 'ok' : 'watch') + '">' + ready + '% ready</span> ' +
+                '<span class="dim">' + dn + '/' + tot + ' concepts · ' + Number(activeRoadmap.target_days || 30) + 'd</span></span>' +
+                '<a class="btn sm primary" href="' + esc(N.url('student/roadmap.html')) + '">Start learning</a></div></section>';
+          })());
   // Floating mentor pill: tap to open a small card, minimise it again. Remembered on this device.
   if (mentorRow) {
     var KEY = 'nest.mentorOpen', open = false;

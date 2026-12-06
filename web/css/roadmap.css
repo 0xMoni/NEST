@@ -1,0 +1,109 @@
+/* AI Learning Roadmap — uses NEST light/dark theme tokens from nest.css */
+
+.rm-wrap { display: grid; gap: 18px; max-width: 1120px; }
+.rm-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.rm-chip {
+  font: inherit; font-size: 13.5px; font-weight: 500;
+  padding: 7px 14px; border-radius: 999px;
+  background: var(--surface-2); color: var(--text);
+  border: 1px solid var(--border); cursor: pointer; transition: .15s;
+}
+.rm-chip:hover { border-color: var(--text); }
+.rm-chip.active { background: var(--surface); border-color: var(--gold); color: var(--text); font-weight: 700; box-shadow: 0 0 0 1px var(--gold) inset; }
+
+.rm-split { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+.rm-panel-box {
+  padding: 14px; border-radius: 10px;
+  background: var(--surface-2); border: 1px solid var(--border);
+  display: grid; gap: 10px;
+}
+
+.rm-hero {
+  display: grid; gap: 16px;
+}
+.rm-hero-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 14px; }
+.rm-readiness-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.rm-stat-box {
+  padding: 12px 14px; border-radius: 10px;
+  background: var(--surface-2); border: 1px solid var(--border);
+  display: grid; gap: 6px;
+}
+.rm-bar { height: 7px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
+.rm-bar > i { display: block; height: 100%; border-radius: 999px; transition: width .25s ease; }
+
+.rm-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+.rm-ats-boost {
+  padding: 14px 16px; border-radius: 10px;
+  background: color-mix(in oklab, var(--ok) 10%, var(--surface));
+  border: 1px solid color-mix(in oklab, var(--ok) 35%, var(--border));
+  display: grid; gap: 10px;
+}
+.rm-bullet-row {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+  padding: 8px 10px; border-radius: 8px;
+  background: var(--surface); border: 1px solid var(--border); font-size: 13.5px;
+}
+
+.rm-workspace {
+  display: grid; grid-template-columns: minmax(250px, 310px) minmax(0, 1fr); gap: 18px; align-items: start;
+}
+@media (max-width: 880px) { .rm-workspace { grid-template-columns: 1fr; } }
+
+.rm-days-list {
+  display: grid; gap: 8px; max-height: 620px; overflow-y: auto; padding-right: 4px;
+}
+.rm-day-btn {
+  text-align: left; font: inherit; width: 100%; cursor: pointer;
+  padding: 10px 12px; border-radius: 10px;
+  background: var(--surface-2); border: 1px solid var(--border);
+  color: var(--text); display: grid; gap: 4px; transition: .15s;
+}
+.rm-day-btn:hover { border-color: var(--text); }
+.rm-day-btn.active { border-color: var(--gold); background: var(--surface); box-shadow: 0 0 0 1px var(--gold) inset; }
+.rm-day-btn.done { border-color: color-mix(in oklab, var(--ok) 45%, var(--border)); }
+
+.rm-tabs { display: inline-flex; gap: 4px; padding: 3px; border-radius: 9px; background: var(--surface-2); border: 1px solid var(--border); }
+.rm-tab {
+  font: inherit; font-size: 13px; font-weight: 600;
+  padding: 6px 12px; border-radius: 7px; border: 0; background: transparent;
+  color: var(--muted); cursor: pointer;
+}
+.rm-tab.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+
+.rm-concept {
+  padding: 16px; border-radius: 10px;
+  background: var(--surface-2); border: 1px solid var(--border);
+  display: grid; gap: 12px;
+}
+.rm-res-item {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+  padding: 10px 12px; border-radius: 8px;
+  background: var(--surface); border: 1px solid var(--border);
+}
+.rm-timer {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  padding: 10px 14px; border-radius: 9px;
+  background: var(--surface-2); border: 1px solid var(--border);
+}
+.rm-timer-clock { font-family: var(--head); font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.rm-phase-card {
+  padding: 14px; border-radius: 10px;
+  background: var(--surface-2); border: 1px solid var(--border);
+  display: grid; gap: 10px;
+}
+.rm-quiz-box {
+  padding: 14px; border-radius: 10px;
+  background: var(--surface); border: 1px solid var(--gold);
+  display: grid; gap: 12px;
+}
+.rm-quiz-opt {
+  display: flex; gap: 8px; align-items: flex-start;
+  padding: 8px 10px; border-radius: 7px;
+  border: 1px solid var(--border); background: var(--surface-2); cursor: pointer; font-size: 14px;
+}
+.rm-recall-qa {
+  padding: 10px 12px; border-radius: 8px;
+  background: var(--surface); border: 1px solid var(--border); display: grid; gap: 6px;
+}

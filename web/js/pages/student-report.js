@@ -31,12 +31,14 @@
     sb.from('mentorships').select('profiles!mentorships_mentor_id_fkey(full_name)').eq('student_id', p.id).maybeSingle(),
     sb.from('certificates').select('id, title, provider, issued_on, file_path').eq('student_id', p.id).eq('status', 'verified').order('issued_on', { ascending: false }),
     // not must(): a database from before 20261206000000_ai_resumes.sql has no ai_resume_reviews table
-    sb.from('ai_resume_reviews').select('id, resume_title, target_role, overall_score, score_badge, review_data, created_at').eq('student_id', p.id).order('created_at', { ascending: false }).limit(5)
+    sb.from('ai_resume_reviews').select('id, resume_title, target_role, overall_score, score_badge, review_data, created_at').eq('student_id', p.id).order('created_at', { ascending: false }).limit(5),
+    sb.from('ai_roadmaps').select('id, career_goal, status, target_days, progress_state, verified_proofs, roadmap_data, updated_at').eq('student_id', p.id).order('created_at', { ascending: false }).limit(3)
   ]);
   var att = res[0].data || [], marks = res[1].data || [];
   var mentor = res[2].data && res[2].data.profiles ? res[2].data.profiles.full_name : (me.role === 'faculty' ? me.full_name : null);
   var certs = res[3].error ? null : (res[3].data || []);
   var resumes = res[4].error ? null : (res[4].data || []);
+  var roadmaps = res[5].error ? null : (res[5].data || []);
 
   N.setHead(p.full_name, [p.usn, p.dept && p.semester ? p.dept + ' · Semester ' + p.semester : null].filter(Boolean).join(' · '));
 
@@ -120,7 +122,30 @@
             (idx === 0 && rd.summary_critique ? '<p class="dim" style="margin:6px 0 0;font-size:14px">' + esc(rd.summary_critique) + '</p>' : '') +
             (idx === 0 && gaps.length ? '<div class="meta-line" style="margin-top:4px"><b>Top gaps to coach:</b> ' + esc(gaps.join(' · ')) + '</div>' : '') +
           '</div></div></li>';
-      }).join('') + '</ul>' : '<p class="empty">No ATS resume reviews run yet.</p>') + '</section>');
+      }).join('') + '</ul>' : '<p class="empty">No ATS resume reviews run yet.</p>') + '</section>') +
+
+    (roadmaps === null ? '' :
+    '<section class="card"><div class="card-head"><h2>AI Learning Roadmaps</h2><span class="aside">Self vs. verified proof · read-only</span></div>' +
+      (roadmaps.length ? '<ul class="list">' + roadmaps.map(function (rm) {
+        var ph = (rm.roadmap_data && rm.roadmap_data.phases) || [];
+        var dn = (rm.progress_state && rm.progress_state.done) || {};
+        var pr = rm.verified_proofs || {};
+        var dates = (rm.progress_state && rm.progress_state.completed_dates) || [];
+        var tot = 0, selfDone = 0, verDone = 0, verPh = 0;
+        ph.forEach(function (x) {
+          var cs = x.concepts || [];
+          tot += cs.length;
+          cs.forEach(function (c) { if (dn[c.id]) selfDone++; });
+          if (pr[x.id]) { verPh++; verDone += cs.length; }
+        });
+        var sPct = tot ? Math.round((100 * selfDone) / tot) : 0;
+        var vPct = tot ? Math.round((100 * verDone) / tot) : 0;
+        return '<li><div class="list-row"><div>' +
+          '<div class="title-line">' + esc(rm.career_goal) + ' <span class="pill ' + (rm.status === 'active' ? 'ok' : 'muted') + '">' + esc(rm.status || 'active') + '</span></div>' +
+          '<div class="meta-line">Self-reported: <b>' + sPct + '%</b> (' + selfDone + '/' + tot + ') · Verified proofs: <b>' + vPct + '%</b> (' + verPh + '/' + ph.length + ' phases) · Active days: ' + dates.length +
+            (rm.updated_at ? ' · Last active ' + esc(N.fmtDateTime(rm.updated_at)) : '') + '</div>' +
+        '</div></div></li>';
+      }).join('') + '</ul>' : '<p class="empty">No AI learning roadmaps started yet.</p>') + '</section>');
 
   app.addEventListener('click', async function (e) {
     var b = e.target.closest('[data-rmcert]'); if (!b) return;
