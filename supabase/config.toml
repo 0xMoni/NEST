@@ -405,6 +405,13 @@ verify_jwt = false
 [functions.review-resume]
 verify_jwt = false
 
+# AI Learning Roadmaps verify caller Bearer JWT inside requireAuth().
+[functions.generate-roadmap]
+verify_jwt = false
+
+[functions.verify-roadmap-phase]
+verify_jwt = false
+
 [analytics]
 enabled = true
 port = 54327

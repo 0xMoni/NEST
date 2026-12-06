@@ -96,6 +96,7 @@ already applied"* instead of running out of order. To see what a database has:
 | `20261205040000_quiz_pick_sections.sql` | A teacher gives a quiz to one of their classes or ticks the sections that take it; no more one-click "whole department". Older quizzes keep their audience |
 | `20261206000000_ai_resumes.sql` | ATS Resume Scorer: `ai_resume_reviews` with persistent checklist state, read-only mentor/HOD access, no client score tampering, and a 5/day student AI limit |
 | `20261206010000_resume_claim_refund.sql` | ATS claim safety: service-only `release_failed_resume_claim()` so failed AI/DB calls never burn a student's 5/day quota |
+| `20261206020000_ai_roadmaps_upgrade.sql` | AI Learning Roadmaps: weekday/weekend schedules, atomic progress RPC, phase proofs, broken-link flags, and cohort stats |
 
 **Run `20261118000000`, `20261118010000` and `20261119000000` before using the
 current pages**, in that order: the pages read the views the first two create
@@ -194,6 +195,20 @@ npx supabase functions deploy review-resume --no-verify-jwt --project-ref <your-
 ```
 
 The checks: `npm run test:resume`.
+
+### AI Learning Roadmaps (Edge Functions)
+
+`supabase/functions/generate-roadmap/` and `supabase/functions/verify-roadmap-phase/`
+generate adaptive day-by-day role roadmaps with curated learning resources,
+certification links, and server-verified phase quizzes stored in `ai_roadmaps`.
+Run `20261206020000_ai_roadmaps_upgrade.sql` first, then:
+
+```
+npx supabase functions deploy generate-roadmap --no-verify-jwt --project-ref <your-project-ref>
+npx supabase functions deploy verify-roadmap-phase --no-verify-jwt --project-ref <your-project-ref>
+```
+
+The checks: `npm run test:roadmap`.
 
 ## 5. Put people in it
 

@@ -8,7 +8,8 @@
     "seed:section": "node scripts/seed-demo-section.mjs",
     "test:checker": "node --test supabase/functions/check-certificate/",
     "test:quiz": "node --test supabase/functions/_shared/",
-    "test:resume": "node --test supabase/functions/review-resume/"
+    "test:resume": "node --test supabase/functions/review-resume/",
+    "test:roadmap": "node --test supabase/functions/generate-roadmap/"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.117.2"
