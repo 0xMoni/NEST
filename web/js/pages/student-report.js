@@ -32,13 +32,15 @@
     sb.from('certificates').select('id, title, provider, issued_on, file_path').eq('student_id', p.id).eq('status', 'verified').order('issued_on', { ascending: false }),
     // not must(): a database from before 20261206000000_ai_resumes.sql has no ai_resume_reviews table
     sb.from('ai_resume_reviews').select('id, resume_title, target_role, overall_score, score_badge, review_data, created_at').eq('student_id', p.id).order('created_at', { ascending: false }).limit(5),
-    sb.from('ai_roadmaps').select('id, career_goal, status, target_days, progress_state, verified_proofs, roadmap_data, updated_at').eq('student_id', p.id).order('created_at', { ascending: false }).limit(3)
+    sb.from('ai_roadmaps').select('id, career_goal, status, target_days, progress_state, verified_proofs, roadmap_data, updated_at').eq('student_id', p.id).order('created_at', { ascending: false }).limit(3),
+    sb.from('mock_interviews').select('id, mode, round_type, target_role, status, overall_score, verdict, integrity_score, integrity_events, created_at, completed_at').eq('student_id', p.id).order('created_at', { ascending: false }).limit(5)
   ]);
   var att = res[0].data || [], marks = res[1].data || [];
   var mentor = res[2].data && res[2].data.profiles ? res[2].data.profiles.full_name : (me.role === 'faculty' ? me.full_name : null);
   var certs = res[3].error ? null : (res[3].data || []);
   var resumes = res[4].error ? null : (res[4].data || []);
   var roadmaps = res[5].error ? null : (res[5].data || []);
+  var interviews = res[6].error ? null : (res[6].data || []);
 
   N.setHead(p.full_name, [p.usn, p.dept && p.semester ? p.dept + ' · Semester ' + p.semester : null].filter(Boolean).join(' · '));
 
@@ -145,7 +147,20 @@
           '<div class="meta-line">Self-reported: <b>' + sPct + '%</b> (' + selfDone + '/' + tot + ') · Verified proofs: <b>' + vPct + '%</b> (' + verPh + '/' + ph.length + ' phases) · Active days: ' + dates.length +
             (rm.updated_at ? ' · Last active ' + esc(N.fmtDateTime(rm.updated_at)) : '') + '</div>' +
         '</div></div></li>';
-      }).join('') + '</ul>' : '<p class="empty">No AI learning roadmaps started yet.</p>') + '</section>');
+      }).join('') + '</ul>' : '<p class="empty">No AI learning roadmaps started yet.</p>') + '</section>') +
+
+    (interviews === null ? '' :
+    '<section class="card"><div class="card-head"><h2>Mock Interviews &amp; Proctoring</h2><span class="aside">AI &amp; Faculty Panels · read-only</span></div>' +
+      (interviews.length ? '<ul class="list">' + interviews.map(function (iv) {
+        var stCls = iv.status === 'completed' ? 'ok' : iv.status === 'locked_violation' ? 'risk' : 'watch';
+        var evCnt = Array.isArray(iv.integrity_events) ? iv.integrity_events.length : 0;
+        return '<li><div class="list-row"><div>' +
+          '<div class="title-line">' + esc(iv.target_role) + ' (' + esc(iv.mode.toUpperCase()) + ') <span class="pill ' + stCls + '">' + esc(iv.status) + '</span>' +
+            (iv.overall_score != null ? ' <span class="pill muted">' + Number(iv.overall_score) + '/100 · ' + esc(iv.verdict || '') + '</span>' : '') + '</div>' +
+          '<div class="meta-line">Round: ' + esc(iv.round_type || 'full_panel') + ' · Integrity: <b>' + Number(iv.integrity_score != null ? iv.integrity_score : 100) + '%</b> (' + evCnt + ' alerts)' +
+            (iv.completed_at ? ' · Evaluated ' + esc(N.fmtDateTime(iv.completed_at)) : ' · Started ' + esc(N.fmtDateTime(iv.created_at))) + '</div>' +
+        '</div></div></li>';
+      }).join('') + '</ul>' : '<p class="empty">No mock interviews recorded yet.</p>') + '</section>');
 
   app.addEventListener('click', async function (e) {
     var b = e.target.closest('[data-rmcert]'); if (!b) return;

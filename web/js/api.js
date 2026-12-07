@@ -236,6 +236,7 @@
     quiz: '<circle cx="12" cy="12" r="9"/><path d="M9.2 9.2a3 3 0 0 1 5.6 1c0 2-2.8 2.4-2.8 4"/><circle cx="12" cy="17.2" r=".7" fill="currentColor"/>',
     doc: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/>',
     map: '<polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/>',
+    video: '<rect x="2" y="6" width="14" height="12" rx="2"/><polygon points="22 8 16 12 22 16 22 8"/>',
     out: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>'
   };
   function icon(name) {
@@ -254,6 +255,7 @@
       ['certifications', 'student/certifications.html', 'Certifications', 'layers'],
       ['resume', 'student/resume.html', 'ATS Resume', 'doc'],
       ['roadmap', 'student/roadmap.html', 'AI Roadmap', 'map'],
+      ['interview', 'student/interview.html', 'Mock Interview', 'video'],
       ['profile', 'student/profile.html', 'Profile', 'user']
     ],
     faculty: [
@@ -263,6 +265,7 @@
       ['marks', 'faculty/marks.html', 'Marks', 'pen'],
       ['quizzes', 'faculty/quizzes.html', 'Quizzes', 'quiz', 'quizRetryBadge'],
       ['mentees', 'faculty/mentees.html', 'Mentees', 'users', 'menteeBadge'],
+      ['interviews', 'faculty/interviews.html', 'Mock Panels', 'video'],
       ['news', 'faculty/news.html', 'News & events', 'news']
     ],
     admin: [

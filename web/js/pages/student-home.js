@@ -26,12 +26,16 @@
       .then(function (r) { return r.error ? null : ((r.data && r.data[0]) || { empty: true }); }, function () { return null; }),
     sb.from('ai_roadmaps').select('id, career_goal, status, target_days, progress_state, verified_proofs, roadmap_data, updated_at')
       .eq('student_id', me.id).in('status', ['active', 'paused']).order('created_at', { ascending: false }).limit(1)
+      .then(function (r) { return r.error ? null : ((r.data && r.data[0]) || { empty: true }); }, function () { return null; }),
+    sb.from('mock_interviews').select('id, mode, target_role, status, overall_score, verdict, integrity_score, updated_at')
+      .eq('student_id', me.id).order('updated_at', { ascending: false }).limit(1)
       .then(function (r) { return r.error ? null : ((r.data && r.data[0]) || { empty: true }); }, function () { return null; })
   ]);
 
   var rows = res[0].data || [], slots = res[1].data || [], alerts = res[3].data || [], marks = res[4].data || [], allQuizzes = res[5] || [];
   var latestResume = res[6];
   var activeRoadmap = res[7];
+  var latestInterview = res[8];
   var liveQuizzes = allQuizzes.filter(function (q) {
     return q.status === 'live' && (!q.attempt_status || q.attempt_status === 'in_progress' || q.attempt_status === 'locked_violation');
   });
@@ -168,7 +172,19 @@
                 '<span class="pill ' + (ready >= 70 ? 'ok' : 'watch') + '">' + ready + '% ready</span> ' +
                 '<span class="dim">' + dn + '/' + tot + ' concepts · ' + Number(activeRoadmap.target_days || 30) + 'd</span></span>' +
                 '<a class="btn sm primary" href="' + esc(N.url('student/roadmap.html')) + '">Start learning</a></div></section>';
-          })());
+          })()) +
+
+    (!latestInterview ? ''
+      : latestInterview.empty
+        ? '<section class="card"><div class="card-head"><h2>Mock Interview Studio</h2><a class="btn sm primary" href="' + esc(N.url('student/interview.html')) + '">Start mock interview</a></div>' +
+            '<p class="dim" style="margin:0">Practice full-width camera/mic AI mocks or book a live Faculty Panel with coding tasks, resume claim verification, and proctoring.</p></section>'
+        : '<section class="card"><div class="card-head"><h2>Mock Interview Studio</h2><a class="btn sm" href="' + esc(N.url('student/interview.html')) + '">All sessions</a></div>' +
+            '<div class="list-row"><span><span class="title-line">' + esc(latestInterview.target_role) + ' (' + esc(latestInterview.mode.toUpperCase()) + ')</span> ' +
+              (latestInterview.overall_score != null
+                ? '<span class="pill ' + (Number(latestInterview.overall_score) >= 80 ? 'ok' : Number(latestInterview.overall_score) >= 62 ? 'watch' : 'risk') + '">' + Number(latestInterview.overall_score) + '/100 · ' + esc(latestInterview.verdict || '') + '</span>'
+                : '<span class="pill watch">' + esc(latestInterview.status) + '</span>') +
+              '</span><a class="btn sm primary" href="' + esc(N.url('student/interview.html')) + '">' +
+                (latestInterview.status === 'paused_saved' || latestInterview.status === 'in_progress' ? 'Resume interview' : 'Open studio') + '</a></div></section>');
   // Floating mentor pill: tap to open a small card, minimise it again. Remembered on this device.
   if (mentorRow) {
     var KEY = 'nest.mentorOpen', open = false;

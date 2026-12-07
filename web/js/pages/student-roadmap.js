@@ -343,6 +343,9 @@
                   '<span class="dim" style="font-size:13px">Detected missing skills: ' + esc(state.atsGaps.slice(0, 8).join(', ')) + '</span></span>' +
               '</label>'
             : '') +
+          (s.focus_gaps && s.focus_gaps.length
+            ? '<div class="banner"><b>Imported from Mock Interview Scorecard:</b> Focus tracks pre-loaded — ' + esc(s.focus_gaps.join(', ')) + '</div>'
+            : '') +
           '<div class="row">' +
             '<button type="button" class="btn primary" id="genBtn"' + (state.loading ? ' disabled' : '') + '>' +
               (state.loading ? 'Generating roadmap…' : 'Generate AI Roadmap') +
@@ -922,6 +925,7 @@
             weekend_minutes: Number(state.setup.weekend_minutes),
             start_date: N.localISO(new Date()),
             use_ats_gaps: !!state.setup.use_ats_gaps,
+            focus_gaps: state.setup.focus_gaps || [],
             replace_active: true
           });
           await loadAll();
@@ -939,5 +943,13 @@
   });
 
   await loadAll();
+  var paramGoal = N.param('goal'), paramGaps = N.param('gaps');
+  if (paramGoal || paramGaps) {
+    if (paramGoal) state.setup.career_goal = paramGoal;
+    if (paramGaps) {
+      state.setup.focus_gaps = paramGaps.split(',').map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 12);
+    }
+    state.showSetup = true;
+  }
   render();
 })();
