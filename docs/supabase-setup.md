@@ -97,6 +97,7 @@ already applied"* instead of running out of order. To see what a database has:
 | `20261206000000_ai_resumes.sql` | ATS Resume Scorer: `ai_resume_reviews` with persistent checklist state, read-only mentor/HOD access, no client score tampering, and a 5/day student AI limit |
 | `20261206010000_resume_claim_refund.sql` | ATS claim safety: service-only `release_failed_resume_claim()` so failed AI/DB calls never burn a student's 5/day quota |
 | `20261206020000_ai_roadmaps_upgrade.sql` | AI Learning Roadmaps: weekday/weekend schedules, atomic progress RPC, phase proofs, broken-link flags, and cohort stats |
+| `20261206030000_mock_interviews.sql` | AI & Manual Mock Interview Studio: scheduled faculty slots, saved/paused checkpoints, coding drawer sync, proctoring events, private snapshots bucket, and 5-axis rubric |
 
 **Run `20261118000000`, `20261118010000` and `20261119000000` before using the
 current pages**, in that order: the pages read the views the first two create
@@ -209,6 +210,20 @@ npx supabase functions deploy verify-roadmap-phase --no-verify-jwt --project-ref
 ```
 
 The checks: `npm run test:roadmap`.
+
+### AI & Manual Mock Interview Panel (Edge Functions)
+
+`supabase/functions/interview-session/` and `supabase/functions/interview-transcribe/`
+power the camera-proctored AI & Manual Mock Interview Studio (resume-driven Q&A,
+Groq Whisper audio transcription, collapsible coding task drawer + oral code defense,
+saved/paused resume sessions, and 5-axis scorecard). Run `20261206030000_mock_interviews.sql` first, then:
+
+```
+npx supabase functions deploy interview-session --no-verify-jwt --project-ref <your-project-ref>
+npx supabase functions deploy interview-transcribe --no-verify-jwt --project-ref <your-project-ref>
+```
+
+The checks: `npm run test:interview`.
 
 ## 5. Put people in it
 

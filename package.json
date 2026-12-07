@@ -9,7 +9,8 @@
     "test:checker": "node --test supabase/functions/check-certificate/",
     "test:quiz": "node --test supabase/functions/_shared/",
     "test:resume": "node --test supabase/functions/review-resume/",
-    "test:roadmap": "node --test supabase/functions/generate-roadmap/"
+    "test:roadmap": "node --test supabase/functions/generate-roadmap/",
+    "test:interview": "node --test supabase/functions/interview-session/"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.117.2"

@@ -412,6 +412,13 @@ verify_jwt = false
 [functions.verify-roadmap-phase]
 verify_jwt = false
 
+# AI & Manual Mock Interview Studio validates caller JWT via requireAuth().
+[functions.interview-session]
+verify_jwt = false
+
+[functions.interview-transcribe]
+verify_jwt = false
+
 [analytics]
 enabled = true
 port = 54327
